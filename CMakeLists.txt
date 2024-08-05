@@ -17,6 +17,8 @@ set(WITH_BENCHMARK_TOOLS OFF)
 set(WITH_TOOLS OFF)
 set(WITH_TESTS OFF)
 set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
 
 include_directories(include)
 
@@ -61,8 +63,15 @@ file(GLOB_RECURSE SOURCES "src/*.cpp")
 add_executable(${PROJECT_NAME} ${SOURCES})
 
 add_subdirectory(lib/libsta)
+add_subdirectory(lib/libdyn)
+
+target_include_directories(${PROJECT_NAME} PUBLIC ${rocksdb_SOURCE_DIR}/include)
 target_include_directories(${PROJECT_NAME} PUBLIC lib/libsta/include)
-target_link_libraries(${PROJECT_NAME} PUBLIC StatiCLib)
+target_include_directories(${PROJECT_NAME} PUBLIC lib/libdyn/include)
+
+target_link_libraries(${PROJECT_NAME} PUBLIC StatiCLib DynamiCLib)
+target_link_libraries(${PROJECT_NAME} PRIVATE rocksdb)
+target_link_libraries(${PROJECT_NAME} PRIVATE nlohmann_json)
 
 # OpenMP
 find_package(OpenMP)

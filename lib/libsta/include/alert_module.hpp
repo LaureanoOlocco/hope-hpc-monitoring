@@ -4,6 +4,7 @@
 #include <string>
 #include <iostream>
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
 #include <unistd.h>
 #include <sys/types.h>
@@ -14,6 +15,12 @@
 #include <random>
 #include <thread>
 #include <chrono>
+#include <cerrno>
+#include <iomanip>
+#include <sstream> 
+#include <condition_variable>
+#include <mutex>
+
 
 // Constantes
 /// La temperatura mínima generada aleatoriamente.
@@ -34,8 +41,14 @@ constexpr int CHECKIN_SIZE = 256;
  */
 struct infected_data {
     long mesg_type; ///< Tipo de mensaje.
-    char mesg_text[CHECKIN_SIZE]; ///< Texto del mensaje, incluye timestamp, dirección y temperatura.
-    char entry[CHECKIN_SIZE]; ///< Entrada transformada con "_entry" añadido al final.
+    std::string mesg_text; ///< Texto del mensaje, incluye timestamp, dirección y temperatura.
+    std::string entry; ///< Entrada transformada con "_entry" añadido al final.
+    bool alert_generated;
+};
+
+struct emergency_data {
+    std::string timestamp;
+    std::string message;
 };
 
 // Funciones
@@ -49,7 +62,11 @@ struct infected_data {
  * @param msgid ID de la cola de mensajes.
  * @return 0 si se ejecuta correctamente, 1 si hay un error al abrir el archivo.
  */
-int AlertModule(int msgid);
+void AlertModule(infected_data& infected, std::mutex& mtx, std::condition_variable& cv, bool& data_ready);
+
+
+
+void EmergencyModule(emergency_data& data, std::mutex& mtx, std::condition_variable& cv, bool& emergency_ready);
 
 /**
  * @brief Obtiene la marca de tiempo actual.
@@ -72,5 +89,7 @@ std::string getEntry(const std::string& entrada);
  * @return Una de las siguientes cadenas de texto: "SOUTH", "EAST", "WEST", "NORTH".
  */
 std::string random_entry_text();
+
+
 
 #endif // ALERT_MODULE_HPP
