@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cerrno>
 #include <iomanip>
+#include <atomic>
 #include <sstream> 
 #include <condition_variable>
 #include <mutex>
@@ -40,7 +41,7 @@ constexpr int CHECKIN_SIZE = 256;
  * Esta estructura se utiliza para enviar mensajes a través de colas de mensajes.
  */
 struct infected_data {
-    long mesg_type; ///< Tipo de mensaje.
+    //long mesg_type; ///< Tipo de mensaje.
     std::string mesg_text; ///< Texto del mensaje, incluye timestamp, dirección y temperatura.
     std::string entry; ///< Entrada transformada con "_entry" añadido al final.
     bool alert_generated;

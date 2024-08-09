@@ -3,7 +3,6 @@
 #include <sys/ipc.h>
 #include <sys/stat.h>
 #include <sys/msg.h>
-#include <mqueue.h>
 #include <iostream>
 #include <fcntl.h>
 #include <thread>
@@ -11,17 +10,112 @@
 #include <rocksdb/db.h>
 #include <condition_variable>
 #include <mutex>
+#include <cstring>
+#include <vector>
+#include <algorithm>
+#include <unistd.h>
 #include <csignal>
+#include <atomic>
+// #include "rocksDbWrapper.hpp"
 #define DB_PATH "../tmp/refuge_db"
 
+constexpr int PORTA = 8080;
+constexpr int PORTB = 9090;
+std::vector<int> client_sockets;
+std::mutex sockets_mutex;
 
-void printInfectedData(const infected_data& data) {
-    std::cout << "===== Información de Alerta =====" << std::endl;
-    std::cout << std::left << std::setw(15) << "Mensaje Tipo:" << data.mesg_type << std::endl;
-    std::cout << std::left << std::setw(15) << "Texto:" << data.mesg_text << std::endl;
-    std::cout << std::left << std::setw(15) << "Entrada:" << data.entry << std::endl;
-    std::cout << "=================================" << std::endl;
+// Función para agregar un socket al vector
+void add_client_socket(int socket) {
+    std::lock_guard<std::mutex> lock(sockets_mutex);
+    client_sockets.push_back(socket);
 }
+
+// Función para eliminar un socket del vector
+void remove_client_socket(int socket) {
+    std::lock_guard<std::mutex> lock(sockets_mutex);
+    auto it = std::remove(client_sockets.begin(), client_sockets.end(), socket);
+    if (it != client_sockets.end()) {
+        client_sockets.erase(it, client_sockets.end());
+    }
+}
+
+// Función para manejar la conexión del cliente
+void handle_client(int client_socket) {
+    char buffer[1024];
+    ssize_t bytes_received = recv(client_socket, buffer, sizeof(buffer) - 1, 0);
+    if (bytes_received > 0) {
+        buffer[bytes_received] = '\0';  // Asegurar que la cadena esté terminada
+        std::cout << "Received data: " << buffer << std::endl;
+
+        // Enviar una respuesta al cliente (ejemplo)
+        std::string response = "Data received";
+        send(client_socket, response.c_str(), response.size(), 0);
+    }
+
+    // Cerrar el socket cuando se termine de manejar el cliente
+    close(client_socket);
+
+    // Eliminar el socket del vector después de cerrar la conexión
+    remove_client_socket(client_socket);
+}
+
+// Función para crear y configurar un socket
+int create_server_socket(int family, int port) {
+    int server_socket = socket(family, SOCK_STREAM, 0);
+    if (server_socket < 0) {
+        std::cerr << "Cannot create socket\n";
+        exit(EXIT_FAILURE);
+    }
+
+    struct sockaddr_storage addr;
+    memset(&addr, 0, sizeof(addr));
+    if (family == AF_INET) {
+        struct sockaddr_in* ipv4_addr = (struct sockaddr_in*)&addr;
+        ipv4_addr->sin_family = AF_INET;
+        ipv4_addr->sin_port = htons(port);
+        ipv4_addr->sin_addr.s_addr = INADDR_ANY;
+    } else {
+        struct sockaddr_in6* ipv6_addr = (struct sockaddr_in6*)&addr;
+        ipv6_addr->sin6_family = AF_INET6;
+        ipv6_addr->sin6_port = htons(port);
+        ipv6_addr->sin6_addr = in6addr_any;
+    }
+
+    if (bind(server_socket, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
+        std::cerr << "Bind failed\n";
+        exit(EXIT_FAILURE);
+    }
+
+    if (listen(server_socket, 10) < 0) {
+        std::cerr << "Listen failed\n";
+        exit(EXIT_FAILURE);
+    }
+
+    return server_socket;
+}
+
+void processServer(int server_socket) {
+
+  std::cout << "[*] Procesando Server, thread: " << std::this_thread::get_id() << std::endl;  
+  
+    while (true) {
+        struct sockaddr_storage client_addr;
+        socklen_t addr_len = sizeof(client_addr);
+        int client_socket = accept(server_socket, (struct sockaddr*)&client_addr, &addr_len);
+        if (client_socket < 0) {
+            std::cerr << "Accept failed: " << strerror(errno) << std::endl;
+            continue;
+        }
+        std::cout << "Client connected." << std::endl;
+
+        // Agregar el socket del cliente al vector
+        add_client_socket(client_socket);
+
+        // Crear un nuevo hilo para manejar la conexión del cliente
+        std::thread client_thread(handle_client, client_socket);
+        client_thread.detach();  // Desprender el hilo para que continúe en segundo plano
+    }
+} 
 
 void processAlerts(infected_data* shared_infected_data, std::mutex* mtx, std::condition_variable* cv, bool* data_ready) {
     // Imprimir el ID del thread y un mensaje indicando que se están procesando alertas
@@ -31,13 +125,6 @@ void processAlerts(infected_data* shared_infected_data, std::mutex* mtx, std::co
     AlertModule(*shared_infected_data, *mtx, *cv, *data_ready);
 }
 
-// void processEmergencies(emergency_data& data, std::mutex& mtx, std::condition_variable& cv, bool& emergency_ready) {
-//     // Imprimir el ID del thread y un mensaje indicando que se están procesando emergencias
-//     std::cout << "[*] Procesando Emergencias, thread: " << std::this_thread::get_id() << std::endl;
-    
-//     // Llamar al módulo de emergencias
-//     EmergencyModule(data, mtx, cv, emergency_ready);
-// }
 void processEmergencies(emergency_data* shared_emergency_data, std::mutex* mtx, std::condition_variable* cv, bool* emergency_ready) {
     // Imprimir el ID del thread y un mensaje indicando que se están procesando emergencias
     std::cout << "[*] Procesando Emergencias, thread: " << std::this_thread::get_id() << std::endl;
@@ -80,9 +167,12 @@ int main() {
     emergency_data shared_emergency_data;
     infected_data shared_infected_data;
 
+    int server_socket_ipv4 = create_server_socket(AF_INET, PORTA);
+    //int server_socket_ipv6 = create_server_socket(AF_INET6, PORTB);
+
     std::mutex mtx;
     std::condition_variable cv;
-    bool data_ready = false;
+    bool data_ready      = false;
     bool emergency_ready = false;
 
     // Configurar la base de datos RocksDB
@@ -111,24 +201,14 @@ int main() {
     emergencyThread.detach(); // Hilo en segundo plano
 
 
-    // Bucle principal para manejar alertas
-    // while (true) {
-    //     std::unique_lock<std::mutex> lock(mtx);
-    //     cv.wait(lock, [&data_ready] { return data_ready; }); // Esperar a que haya datos listos
+    std::thread serverThreadIPv4(processServer, server_socket_ipv4);
+    //std::thread serverThreadIPv6(processServer, server_socket_ipv6);
+    serverThreadIPv4.detach();
+    //serverThreadIPv6.detach();
+    
 
-    //     // Procesar la alerta
-    //     handle_invasion(shared_infected_data, db, status);
-    //     data_ready = false; // Preparar para nuevas alertas
-    //     // Mostrar el resumen del estado
-    //     std::string state_summary = show_state_summary(db, status);
-    //     if (!state_summary.empty()) {
-    //         std::cout << "State Summary:\n" << state_summary << std::endl;
-    //     } else {
-    //         std::cerr << "Failed to retrieve state summary." << std::endl;
-    //     }
-    // }
-
-        while (true) {
+    while (true){
+        
         std::unique_lock<std::mutex> lock(mtx);
         cv.wait(lock, [&data_ready, &emergency_ready] { return data_ready || emergency_ready; });
 
@@ -151,6 +231,7 @@ int main() {
         }
     }
 
+  
 
     // Cerrar la base de datos al finalizar
     delete db;

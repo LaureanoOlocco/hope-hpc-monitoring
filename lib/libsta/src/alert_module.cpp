@@ -62,9 +62,7 @@ void AlertModule(infected_data& infected, std::mutex& mtx, std::condition_variab
         std::cerr << "Error al abrir el archivo de alertas." << std::endl;
         return;
     }
-
-    infected.mesg_type = 1;
-
+   
     while (true) {
         float measureTemp = generateRandomTemperature();
         std::string direction = random_entry_text();
@@ -77,11 +75,6 @@ void AlertModule(infected_data& infected, std::mutex& mtx, std::condition_variab
             std::string entry = getEntry(direction);
 
             {
-                // std::lock_guard<std::mutex> lock(mtx);
-                // std::memcpy(infected.mesg_text, checkin.c_str(), std::min(checkin.size() + 1, sizeof(infected.mesg_text)));
-                // std::memcpy(infected.entry, entry.c_str(), std::min(entry.size() + 1, sizeof(infected.entry)));
-                // infected.alert_generated = true;
-                // data_ready = true; // Indica que hay datos listos
                 std::lock_guard<std::mutex> lock(mtx);
                 // Asignar directamente las cadenas a los miembros de la estructura
                 infected.mesg_text = checkin;
