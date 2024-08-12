@@ -95,7 +95,7 @@ void AlertModule(infected_data& infected, std::mutex& mtx, std::condition_variab
             cv.notify_one(); // Notifica al hilo principal si no hay datos listos
         }
 
-        std::this_thread::sleep_for(std::chrono::seconds(3));
+        std::this_thread::sleep_for(std::chrono::seconds(15));
     }
 
     archivo.close();
@@ -107,7 +107,7 @@ void EmergencyModule(emergency_data& data, std::mutex& mtx, std::condition_varia
     // Inicializa el generador de números aleatorios
     std::random_device rd;
     std::mt19937 gen(rd());
-    std::uniform_int_distribution<> dis(10, 15); // Distribución para el rango de tiempo
+    std::uniform_int_distribution<> dis(45, 75); // Distribución para el rango de tiempo
 
     while (true) {
         int sleepTime = dis(gen); // Genera un tiempo de espera aleatorio entre 45 y 120 segundos

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Login</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background-color: #333; /* Dark Grey background */
+      color: #fff; /* White text color */
+      text-align: center; /* Center everything horizontally */
+    }
+    form {
+      display: inline-block; /* Make the form display inline */
+      padding: 20px;
+      border-radius: 5px;
+      background-color: #444; /* Slightly lighter grey for the form */
+      width: 300px; /* Set a fixed width for the form */
+    }
+    label {
+      display: block; /* Make labels display on new lines */
+      margin-bottom: 5px;
+    }
+    input[type="text"], input[type="password"] {
+      width: 100%; /* Make input fields full width of the form */
+      padding: 10px;
+      border: 1px solid #ccc; /* Light grey border for inputs */
+      border-radius: 3px;
+      margin-bottom: 10px;
+    }
+    input[type="submit"] {
+      background-color: #4CAF50; /* Green */
+      border: none;
+      color: white;
+      padding: 10px 20px;
+      text-align: center;
+      text-decoration: none;
+      display: block; /* Make submit button display on a new line */
+      width: 100%; /* Make submit button full width */
+      cursor: pointer;
+      border-radius: 5px;
+    }
+    input[type="submit"]:hover {
+      background-color: #3e8e41;
+    }
+  </style>
+</head>
+<body>
+  <h1>Login</h1>
+  <form action="/login" method="post">
+    <label for="username">Username:</label><br>
+    <input type="text" id="username" name="username"><br>
+    <label for="password">Password:</label><br>
+    <input type="password" id="password" name="password"><br>
+    <input type="submit" value="Login">
+  </form>
+</body>
+</html>

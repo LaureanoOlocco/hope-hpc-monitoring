@@ -1,43 +1,4 @@
-#include "alert_module.hpp"
-#include "emergency_module.hpp"
-#include <sys/ipc.h>
-#include <sys/stat.h>
-#include <sys/msg.h>
-#include <iostream>
-#include <fcntl.h>
-#include <thread>
-#include <iomanip>
-#include <rocksdb/db.h>
-#include <condition_variable>
-#include <mutex>
-#include <cstring>
-#include <vector>
-#include <algorithm>
-#include <unistd.h>
-#include <csignal>
-#include <atomic>
-// #include "rocksDbWrapper.hpp"
-#define DB_PATH "../tmp/refuge_db"
-
-constexpr int PORTA = 8080;
-constexpr int PORTB = 9090;
-std::vector<int> client_sockets;
-std::mutex sockets_mutex;
-
-// Función para agregar un socket al vector
-void add_client_socket(int socket) {
-    std::lock_guard<std::mutex> lock(sockets_mutex);
-    client_sockets.push_back(socket);
-}
-
-// Función para eliminar un socket del vector
-void remove_client_socket(int socket) {
-    std::lock_guard<std::mutex> lock(sockets_mutex);
-    auto it = std::remove(client_sockets.begin(), client_sockets.end(), socket);
-    if (it != client_sockets.end()) {
-        client_sockets.erase(it, client_sockets.end());
-    }
-}
+#include "server.hpp"
 
 // Función para manejar la conexión del cliente
 void handle_client(int client_socket) {
@@ -56,10 +17,123 @@ void handle_client(int client_socket) {
     close(client_socket);
 
     // Eliminar el socket del vector después de cerrar la conexión
-    remove_client_socket(client_socket);
+    {
+        std::lock_guard<std::mutex> lock(sockets_mutex);
+        auto it = std::remove(client_sockets.begin(), client_sockets.end(), client_socket);
+        if (it != client_sockets.end()) {
+            client_sockets.erase(it, client_sockets.end());
+        }
+    }
 }
 
-// Función para crear y configurar un socket
+void processServer(int server_socket, AddressFamily address_family) {
+    std::cout << std::endl << "[*] Procesando Server (";
+    if (address_family == AddressFamily::IPV4) {
+        std::cout << "IPv4)";
+    } else {
+        std::cout << "IPv6)";
+    }
+    std::cout.flush();
+    
+    while (true) {
+        struct sockaddr_storage client_addr;
+        socklen_t addr_len = sizeof(client_addr);
+        int client_socket = accept(server_socket, (struct sockaddr*)&client_addr, &addr_len);
+        if (client_socket < 0) {
+            std::cerr << "Accept failed: " << strerror(errno) << std::endl;
+            continue;
+        }
+        std::cout << "Client connected." << std::endl;
+        std::cout.flush();
+
+        // Agregar el socket del cliente al vector
+        {
+            std::lock_guard<std::mutex> lock(sockets_mutex);
+            client_sockets.push_back(client_socket);
+        }
+
+        // Crear un nuevo hilo para manejar la conexión del cliente
+        std::thread client_thread(handle_client, client_socket);
+        client_thread.detach();  // Desprender el hilo para que continúe en segundo plano
+    }
+}
+
+void processAlerts(infected_data* shared_infected_data, std::mutex* mtx, std::condition_variable* cv, bool* data_ready) {
+    // Imprimir el ID del thread y un mensaje indicando que se están procesando alertas
+    
+    std::cout<< std::endl << "[*] Procesando Alertas" ;
+    std::cout.flush();
+    
+    // Llamar al módulo de alertas
+    AlertModule(*shared_infected_data, *mtx, *cv, *data_ready);
+}
+
+void processEmergencies(emergency_data* shared_emergency_data, std::mutex* mtx, std::condition_variable* cv, bool* emergency_ready) {
+    // Imprimir el ID del thread y un mensaje indicando que se están procesando emergencias
+
+    std::cout<< std::endl << "[*] Procesando Emergencias";
+    std::cout.flush();
+    
+    // Llamar al módulo de emergencias
+    EmergencyModule(*shared_emergency_data, *mtx, *cv, *emergency_ready);
+}
+
+void processHTTPServer(rocksdb::DB* db){
+
+    std::cout<< std::endl << "[*] Procesando Server HTTP" ;
+    std::cout.flush();
+
+    using namespace httplib;
+    Server svr;
+
+    // Serve a simple text message at the root path
+    svr.Get("/", [](const Request& req, Response& res) {
+        res.set_content("Welcome to the simple HTTP server!", "text/plain");
+    });
+
+    // Serve the HTML interface at the /hello path
+    svr.Get("/hello", [](const Request& req, Response& res) {
+        std::string html = "<html><body><h1>Hello, world!</h1></body></html>";
+        res.set_content(html, "text/html");
+    });
+
+    // Serve a simple text message at the /status path
+    svr.Get("/status", [](const Request& req, Response& res) {
+        res.set_content("Server is running!", "text/plain");
+    });
+
+    svr.listen("localhost", 8083);
+}
+
+void handle_invasion(const infected_data& data, rocksdb::DB* db, rocksdb::Status& status) {
+    // Comprobar el estado de la base de datos antes de realizar operaciones
+    if (!status.ok()) {
+        std::cerr << "Database status error: " << status.ToString() << std::endl;
+        return;
+    }
+
+    // Llamar a modify_alerts pasando data.entry
+    modify_alerts(db, data.entry);
+
+    // Imprimir la entrada actualizada
+    //std::cerr << "Updated alerts with entry: " << data.entry << std::endl;
+
+}
+
+void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status) {
+    // Comprobar el estado de la base de datos antes de realizar operaciones
+    if (!status.ok()) {
+        std::cerr << "Database status error: " << status.ToString() << std::endl;
+        return;
+    }
+
+    // Llamar a modify_emergencies pasando el timestamp y el mensaje de emergencia
+    modify_emergencies(db, data.timestamp, data.message);
+
+    // Imprimir la entrada actualizada
+   // std::cerr << "Updated emergencies with timestamp: " << data.timestamp << " and message: " << data.message << std::endl;
+}
+
 int create_server_socket(int family, int port) {
     int server_socket = socket(family, SOCK_STREAM, 0);
     if (server_socket < 0) {
@@ -94,81 +168,14 @@ int create_server_socket(int family, int port) {
     return server_socket;
 }
 
-void processServer(int server_socket) {
-
-  std::cout << "[*] Procesando Server, thread: " << std::this_thread::get_id() << std::endl;  
-  
-    while (true) {
-        struct sockaddr_storage client_addr;
-        socklen_t addr_len = sizeof(client_addr);
-        int client_socket = accept(server_socket, (struct sockaddr*)&client_addr, &addr_len);
-        if (client_socket < 0) {
-            std::cerr << "Accept failed: " << strerror(errno) << std::endl;
-            continue;
-        }
-        std::cout << "Client connected." << std::endl;
-
-        // Agregar el socket del cliente al vector
-        add_client_socket(client_socket);
-
-        // Crear un nuevo hilo para manejar la conexión del cliente
-        std::thread client_thread(handle_client, client_socket);
-        client_thread.detach();  // Desprender el hilo para que continúe en segundo plano
-    }
-} 
-
-void processAlerts(infected_data* shared_infected_data, std::mutex* mtx, std::condition_variable* cv, bool* data_ready) {
-    // Imprimir el ID del thread y un mensaje indicando que se están procesando alertas
-    std::cout << "[*] Procesando Alertas, thread: " << std::this_thread::get_id() << std::endl;
-    
-    // Llamar al módulo de alertas
-    AlertModule(*shared_infected_data, *mtx, *cv, *data_ready);
-}
-
-void processEmergencies(emergency_data* shared_emergency_data, std::mutex* mtx, std::condition_variable* cv, bool* emergency_ready) {
-    // Imprimir el ID del thread y un mensaje indicando que se están procesando emergencias
-    std::cout << "[*] Procesando Emergencias, thread: " << std::this_thread::get_id() << std::endl;
-    
-    // Llamar al módulo de emergencias
-    EmergencyModule(*shared_emergency_data, *mtx, *cv, *emergency_ready);
-}
-
-void handle_invasion(const infected_data& data, rocksdb::DB* db, rocksdb::Status& status) {
-    // Comprobar el estado de la base de datos antes de realizar operaciones
-    if (!status.ok()) {
-        std::cerr << "Database status error: " << status.ToString() << std::endl;
-        return;
-    }
-
-    // Llamar a modify_alerts pasando data.entry
-    modify_alerts(db, data.entry);
-
-    // Imprimir la entrada actualizada
-    std::cerr << "Updated alerts with entry: " << data.entry << std::endl;
-
-}
-
-void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status) {
-    // Comprobar el estado de la base de datos antes de realizar operaciones
-    if (!status.ok()) {
-        std::cerr << "Database status error: " << status.ToString() << std::endl;
-        return;
-    }
-
-    // Llamar a modify_emergencies pasando el timestamp y el mensaje de emergencia
-    modify_emergencies(db, data.timestamp, data.message);
-
-    // Imprimir la entrada actualizada
-    std::cerr << "Updated emergencies with timestamp: " << data.timestamp << " and message: " << data.message << std::endl;
-}
-
 int main() {
+
     // Inicializar recursos compartidos
     emergency_data shared_emergency_data;
     infected_data shared_infected_data;
 
     int server_socket_ipv4 = create_server_socket(AF_INET, PORTA);
-    //int server_socket_ipv6 = create_server_socket(AF_INET6, PORTB);
+    int server_socket_ipv6 = create_server_socket(AF_INET6, PORTB);
 
     std::mutex mtx;
     std::condition_variable cv;
@@ -193,6 +200,9 @@ int main() {
         create_state_summary(db);
     }
 
+    std::thread httpsFunctionsThread(processHTTPServer, db);
+    httpsFunctionsThread.detach();
+
     // Iniciar el hilo para procesar alertas
     std::thread alertModuleThread(processAlerts, &shared_infected_data, &mtx, &cv, &data_ready);
     alertModuleThread.detach(); // Hilo en segundo plano
@@ -201,10 +211,11 @@ int main() {
     emergencyThread.detach(); // Hilo en segundo plano
 
 
-    std::thread serverThreadIPv4(processServer, server_socket_ipv4);
-    //std::thread serverThreadIPv6(processServer, server_socket_ipv6);
+
+    std::thread serverThreadIPv4(processServer, server_socket_ipv4, AddressFamily::IPV4);
+    std::thread serverThreadIPv6(processServer, server_socket_ipv6, AddressFamily::IPV6);
     serverThreadIPv4.detach();
-    //serverThreadIPv6.detach();
+    serverThreadIPv6.detach();
     
 
     while (true){
@@ -223,12 +234,12 @@ int main() {
         }
 
         // Mostrar el resumen del estado
-        std::string state_summary = show_state_summary(db, status);
-        if (!state_summary.empty()) {
-            std::cout << "State Summary:\n" << state_summary << std::endl;
-        } else {
-            std::cerr << "Failed to retrieve state summary." << std::endl;
-        }
+        // std::string state_summary = show_state_summary(db, status);
+        // if (!state_summary.empty()) {
+        //     std::cout << "State Summary:\n" << state_summary << std::endl;
+        // } else {
+        //     std::cerr << "Failed to retrieve state summary." << std::endl;
+        // }
     }
 
   

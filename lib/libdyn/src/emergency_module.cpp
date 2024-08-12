@@ -61,7 +61,7 @@ std::string show_state_summary(rocksdb::DB* db, rocksdb::Status status)
 void modify_alerts(rocksdb::DB* db, const std::string& entry) {
 
         // Imprimir el valor de 'entry' para depuración
-    std::cout << "Received entry: " << entry[0] << std::endl;
+    //std::cout << "Received entry: " << entry[0] << std::endl;
     // Obtener el estado actual de la base de datos
     std::string value;
     rocksdb::Status s = db->Get(rocksdb::ReadOptions(), "state_summary", &value);
@@ -89,7 +89,7 @@ void modify_alerts(rocksdb::DB* db, const std::string& entry) {
     // Verificar y actualizar el valor de la alerta
     if (alerts.contains(entry_key) && !alerts[entry_key].is_null()) {
         int current_value = alerts[entry_key].get<int>();
-        std::cout << "Current alert value for " << entry_key << ": " << current_value << std::endl;
+        //std::cout << "Current alert value for " << entry_key << ": " << current_value << std::endl;
         alerts[entry_key] = current_value + 1;
     } else {
         std::cerr << "Alert value for " << entry_key << " is null or not present" << std::endl;
