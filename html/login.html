@@ -5,53 +5,64 @@
   <style>
     body {
       font-family: Arial, sans-serif;
-      margin: 20px;
+      margin: 0;
+      padding: 0;
       background-color: #333; /* Dark Grey background */
       color: #fff; /* White text color */
-      text-align: center; /* Center everything horizontally */
+      display: flex;
+      justify-content: center; /* Center everything horizontally */
+      align-items: center; /* Center everything vertically */
+      height: 100vh; /* Full viewport height */
     }
     form {
-      display: inline-block; /* Make the form display inline */
-      padding: 20px;
-      border-radius: 5px;
       background-color: #444; /* Slightly lighter grey for the form */
-      width: 300px; /* Set a fixed width for the form */
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3); /* Add a subtle shadow */
+      width: 100%;
+      max-width: 400px; /* Set a max width for the form */
+    }
+    h1 {
+      margin-bottom: 20px;
+      font-size: 1.8em;
     }
     label {
       display: block; /* Make labels display on new lines */
-      margin-bottom: 5px;
+      margin-bottom: 10px;
+      font-weight: bold;
     }
     input[type="text"], input[type="password"] {
       width: 100%; /* Make input fields full width of the form */
       padding: 10px;
-      border: 1px solid #ccc; /* Light grey border for inputs */
-      border-radius: 3px;
-      margin-bottom: 10px;
+      border: none; /* Remove default border */
+      border-radius: 5px;
+      margin-bottom: 20px;
+      background-color: #555; /* Darker grey for inputs */
+      color: #fff; /* White text color for inputs */
     }
     input[type="submit"] {
       background-color: #4CAF50; /* Green */
       border: none;
       color: white;
-      padding: 10px 20px;
-      text-align: center;
-      text-decoration: none;
-      display: block; /* Make submit button display on a new line */
+      padding: 15px;
+      font-size: 1.1em;
       width: 100%; /* Make submit button full width */
       cursor: pointer;
       border-radius: 5px;
+      transition: background-color 0.3s ease; /* Smooth transition */
     }
     input[type="submit"]:hover {
-      background-color: #3e8e41;
+      background-color: #3e8e41; /* Darker green on hover */
     }
   </style>
 </head>
 <body>
-  <h1>Login</h1>
   <form action="/login" method="post">
-    <label for="username">Username:</label><br>
-    <input type="text" id="username" name="username"><br>
-    <label for="password">Password:</label><br>
-    <input type="password" id="password" name="password"><br>
+    <h1>Login</h1>
+    <label for="username">Username:</label>
+    <input type="text" id="username" name="username" required>
+    <label for="password">Password:</label>
+    <input type="password" id="password" name="password" required>
     <input type="submit" value="Login">
   </form>
 </body>

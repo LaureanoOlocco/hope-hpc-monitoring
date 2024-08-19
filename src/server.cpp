@@ -1,28 +1,35 @@
 #include "server.hpp"
 
-// Función para manejar la conexión del cliente
-void handle_client(int client_socket) {
-    char buffer[1024];
-    ssize_t bytes_received = recv(client_socket, buffer, sizeof(buffer) - 1, 0);
-    if (bytes_received > 0) {
-        buffer[bytes_received] = '\0';  // Asegurar que la cadena esté terminada
-        std::cout << "Received data: " << buffer << std::endl;
+std::size_t hash_password(const std::string& password) {
+    return std::hash<std::string>{}(password);
+}
 
-        // Enviar una respuesta al cliente (ejemplo)
-        std::string response = "Data received";
-        send(client_socket, response.c_str(), response.size(), 0);
+bool check_credentials(rocksdb::DB* db, const std::string& username, const std::string& password) {
+    // Crear la clave de usuario en la base de datos
+    std::string key = USER_PREFIX_STR + username;
+    
+    // Leer el valor de la base de datos
+    std::string stored_hashed_password;
+    rocksdb::Status s = db->Get(rocksdb::ReadOptions(), key, &stored_hashed_password);
+    
+    // Verificar si la clave existe
+    if (!s.ok()) {
+        std::cerr << "Error retrieving user: " << s.ToString() << std::endl;
+        return false;
     }
 
-    // Cerrar el socket cuando se termine de manejar el cliente
-    close(client_socket);
+    // Comparar la contraseña proporcionada con la almacenada en la base de datos
+    std::size_t hashed_password = hash_password(password);
+    return std::to_string(hashed_password) == stored_hashed_password;
+}
 
-    // Eliminar el socket del vector después de cerrar la conexión
-    {
-        std::lock_guard<std::mutex> lock(sockets_mutex);
-        auto it = std::remove(client_sockets.begin(), client_sockets.end(), client_socket);
-        if (it != client_sockets.end()) {
-            client_sockets.erase(it, client_sockets.end());
-        }
+std::string read_html_file(const std::string& filename) {
+    std::ifstream file(filename);
+    if (file) {
+        return std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    } else {
+        std::cerr << "Error: Could not open file " << filename << std::endl;
+        return "";
     }
 }
 
@@ -78,7 +85,7 @@ void processEmergencies(emergency_data* shared_emergency_data, std::mutex* mtx, 
     EmergencyModule(*shared_emergency_data, *mtx, *cv, *emergency_ready);
 }
 
-void processHTTPServer(rocksdb::DB* db){
+void processHTTPServer(rocksdb::DB* db, rocksdb::Status status){
 
     std::cout<< std::endl << "[*] Procesando Server HTTP" ;
     std::cout.flush();
@@ -88,19 +95,45 @@ void processHTTPServer(rocksdb::DB* db){
 
     // Serve a simple text message at the root path
     svr.Get("/", [](const Request& req, Response& res) {
-        res.set_content("Welcome to the simple HTTP server!", "text/plain");
+        std::string html = read_html_file("../html/root.html");
+        res.set_content(html, "text/html");
     });
 
+    // std::string state_summary = show_state_summary(db, status);
+
     // Serve the HTML interface at the /hello path
-    svr.Get("/hello", [](const Request& req, Response& res) {
-        std::string html = "<html><body><h1>Hello, world!</h1></body></html>";
+    svr.Get("/supplies", [db, &status](const Request& req, Response& res) {
+    // Handle the /supplies request...
+    std::string state_summary = show_state_summary(db, status);
+    //std::string suppliesString = get_supplies(db, status);
+    res.set_content(state_summary, "text/plain");
+    });
+
+     svr.Get("/modify_supply", [](const Request& req, Response& res) {
+        std::string html = read_html_file("../html/login.html");
         res.set_content(html, "text/html");
+    });
+
+     svr.Post("/login", [&](const Request& req, Response& res) {
+        auto username = req.get_param_value("username");
+        auto password = req.get_param_value("password");
+
+        if (check_credentials(db, username, password))
+        {
+            res.set_redirect("/modify_form");
+        }
+        else
+        {
+            res.set_content("Invalid username or password", "text/plain");
+            res.status = 401;
+        }
     });
 
     // Serve a simple text message at the /status path
     svr.Get("/status", [](const Request& req, Response& res) {
         res.set_content("Server is running!", "text/plain");
     });
+
 
     svr.listen("localhost", 8083);
 }
@@ -134,38 +167,29 @@ void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Stat
    // std::cerr << "Updated emergencies with timestamp: " << data.timestamp << " and message: " << data.message << std::endl;
 }
 
-int create_server_socket(int family, int port) {
-    int server_socket = socket(family, SOCK_STREAM, 0);
-    if (server_socket < 0) {
-        std::cerr << "Cannot create socket\n";
-        exit(EXIT_FAILURE);
+void handle_client(int client_socket) {
+    char buffer[1024];
+    ssize_t bytes_received = recv(client_socket, buffer, sizeof(buffer) - 1, 0);
+    if (bytes_received > 0) {
+        buffer[bytes_received] = '\0';  // Asegurar que la cadena esté terminada
+        std::cout << "Received data: " << buffer << std::endl;
+
+        // Enviar una respuesta al cliente (ejemplo)
+        std::string response = "Data received";
+        send(client_socket, response.c_str(), response.size(), 0);
     }
 
-    struct sockaddr_storage addr;
-    memset(&addr, 0, sizeof(addr));
-    if (family == AF_INET) {
-        struct sockaddr_in* ipv4_addr = (struct sockaddr_in*)&addr;
-        ipv4_addr->sin_family = AF_INET;
-        ipv4_addr->sin_port = htons(port);
-        ipv4_addr->sin_addr.s_addr = INADDR_ANY;
-    } else {
-        struct sockaddr_in6* ipv6_addr = (struct sockaddr_in6*)&addr;
-        ipv6_addr->sin6_family = AF_INET6;
-        ipv6_addr->sin6_port = htons(port);
-        ipv6_addr->sin6_addr = in6addr_any;
-    }
+    // Cerrar el socket cuando se termine de manejar el cliente
+    close(client_socket);
 
-    if (bind(server_socket, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-        std::cerr << "Bind failed\n";
-        exit(EXIT_FAILURE);
+    // Eliminar el socket del vector después de cerrar la conexión
+    {
+        std::lock_guard<std::mutex> lock(sockets_mutex);
+        auto it = std::remove(client_sockets.begin(), client_sockets.end(), client_socket);
+        if (it != client_sockets.end()) {
+            client_sockets.erase(it, client_sockets.end());
+        }
     }
-
-    if (listen(server_socket, 10) < 0) {
-        std::cerr << "Listen failed\n";
-        exit(EXIT_FAILURE);
-    }
-
-    return server_socket;
 }
 
 int main() {
@@ -174,8 +198,19 @@ int main() {
     emergency_data shared_emergency_data;
     infected_data shared_infected_data;
 
-    int server_socket_ipv4 = create_server_socket(AF_INET, PORTA);
-    int server_socket_ipv6 = create_server_socket(AF_INET6, PORTB);
+    // Create TCP connections for IPv4 and IPv6
+    TCPv4Connection ipv4Connection("0.0.0.0", std::to_string(PORTA), true);
+    TCPv6Connection ipv6Connection("::", std::to_string(PORTB), true);
+
+    if (!ipv4Connection.bind()) {
+        std::cerr << "Failed to bind IPv4 connection" << std::endl;
+        return EXIT_FAILURE;
+    }
+
+    if (!ipv6Connection.bind()) {
+        std::cerr << "Failed to bind IPv6 connection" << std::endl;
+        return EXIT_FAILURE;
+    }
 
     std::mutex mtx;
     std::condition_variable cv;
@@ -200,7 +235,7 @@ int main() {
         create_state_summary(db);
     }
 
-    std::thread httpsFunctionsThread(processHTTPServer, db);
+    std::thread httpsFunctionsThread(processHTTPServer, db, status);
     httpsFunctionsThread.detach();
 
     // Iniciar el hilo para procesar alertas
@@ -212,8 +247,10 @@ int main() {
 
 
 
-    std::thread serverThreadIPv4(processServer, server_socket_ipv4, AddressFamily::IPV4);
-    std::thread serverThreadIPv6(processServer, server_socket_ipv6, AddressFamily::IPV6);
+    // std::thread serverThreadIPv4(processServer, server_socket_ipv4, AddressFamily::IPV4);
+    // std::thread serverThreadIPv6(processServer, server_socket_ipv6, AddressFamily::IPV6);
+    std::thread serverThreadIPv4(processServer, ipv4Connection.getSocket(), AddressFamily::IPV4);
+    std::thread serverThreadIPv6(processServer, ipv6Connection.getSocket(), AddressFamily::IPV6);
     serverThreadIPv4.detach();
     serverThreadIPv6.detach();
     

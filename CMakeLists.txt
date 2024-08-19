@@ -59,28 +59,32 @@ FetchContent_MakeAvailable(nlohmann_json)
 FetchContent_MakeAvailable(cpp_httplib)
 
 file(GLOB_RECURSE SOURCES "src/server.cpp")
-file(GLOB CLIENT_SOURCES "src/*client.cpp")
+file(GLOB CLIENT_SOURCES "src/client.cpp")
+file(GLOB DBM_SOURCES "src/db_manager.cpp")
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 add_executable(client ${CLIENT_SOURCES})
+add_executable(db_manager ${DBM_SOURCES})
 
 add_subdirectory(lib/libsta)
 add_subdirectory(lib/libdyn)
+add_subdirectory(lib/cppSocket)
 
 target_include_directories(${PROJECT_NAME} PUBLIC ${rocksdb_SOURCE_DIR}/include)
 target_include_directories(${PROJECT_NAME} PUBLIC ${cpp_httplib_SOURCE_DIR}/include)
 target_include_directories(${PROJECT_NAME} PUBLIC lib/libsta/include)
 target_include_directories(${PROJECT_NAME} PUBLIC lib/libdyn/include)
-
+target_include_directories(${PROJECT_NAME} PUBLIC lib/cppSocket/include)
 
 target_include_directories(client PUBLIC ${rocksdb_SOURCE_DIR}/include)
 target_include_directories(client PUBLIC lib/libsta/include)
 target_include_directories(client PUBLIC lib/libdyn/include)
 
 target_link_libraries(client PRIVATE rocksdb)
+target_link_libraries(db_manager PRIVATE rocksdb)
 target_link_libraries(client PRIVATE nlohmann_json)
 
-target_link_libraries(${PROJECT_NAME} PUBLIC StatiCLib DynamiCLib)
+target_link_libraries(${PROJECT_NAME} PUBLIC StatiCLib DynamiCLib SocketWrapper)
 target_link_libraries(${PROJECT_NAME} PRIVATE rocksdb)
 target_link_libraries(${PROJECT_NAME} PRIVATE nlohmann_json)
 target_link_libraries(${PROJECT_NAME} PRIVATE httplib gflags)

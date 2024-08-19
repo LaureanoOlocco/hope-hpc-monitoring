@@ -9,9 +9,10 @@
 
 #ifndef SERVER_HPP
 #define SERVER_HPP
-
+#include "cppSocket.hpp"
 #include "alert_module.hpp"
-#include "emergency_module.hpp"
+//#include "emergency_module.hpp"
+#include "supplies_module.hpp"
 #include <sys/ipc.h>
 #include <sys/stat.h>
 #include <sys/msg.h>
@@ -22,6 +23,9 @@
 #include <rocksdb/db.h>
 #include <condition_variable>
 #include <mutex>
+#include <fstream>
+#include <functional>
+#include <string>
 #include <cstring>
 #include <vector>
 #include <algorithm>
@@ -31,6 +35,9 @@
 #include <atomic>
 // #include "rocksDbWrapper.hpp"
 #define DB_PATH "../tmp/refuge_db"
+#define USER_PREFIX "user_"
+
+const std::string USER_PREFIX_STR(USER_PREFIX);
 
 // Declaraciones de constantes
 constexpr int PORTA = 8080;
@@ -40,6 +47,8 @@ constexpr int PORTB = 9090;
 std::vector<int> client_sockets;
 std::mutex sockets_mutex;
 
+std::size_t hash_password(const std::string& password);
+bool check_credentials(rocksdb::DB* db, const std::string& username, const std::string& password);
 
 /** 
  * @enum AddressFamily
@@ -138,7 +147,7 @@ void processEmergencies(emergency_data* shared_emergency_data, std::mutex* mtx, 
  * 
  * @param db Puntero a la base de datos RocksDB.
  */
-void processHTTPServer(rocksdb::DB* db);
+void processHTTPServer(rocksdb::DB* db, rocksdb::Status status);
 
 /**
  * @brief Maneja una alerta de invasión.

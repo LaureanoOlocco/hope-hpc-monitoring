@@ -5,37 +5,65 @@
   <style>
     body {
       font-family: Arial, sans-serif;
-      margin: 20px;
+      margin: 0;
+      padding: 0;
+      background-image: url('lab.png'); /* Ruta a tu imagen de fondo */
+      background-size: cover; /* Ajusta la imagen para que cubra toda la pantalla */
+      background-position: center; /* Centra la imagen */
+      background-repeat: no-repeat; /* Evita que la imagen se repita */
       background-color: #333; /* Dark Grey background */
       color: #fff; /* White text color */
-      text-align: center; /* Center everything horizontally */
+      text-align: center;
+    }
+    header {
+      background-color: #444; /* Slightly lighter grey for the header */
+      color: white;
+      padding: 20px;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3); /* Subtle shadow for header */
+      border-radius: 0 0 10px 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 2.5em;
+    }
+    p {
+      font-size: 1.2em;
+      margin: 20px 0;
+    }
+    .container {
+      max-width: 800px;
+      margin: 20px auto;
+      padding: 20px;
+      background-color: #444; /* Slightly lighter grey for the container */
+      border-radius: 10px; /* Rounded corners for the container */
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3); /* Subtle shadow for the container */
     }
     .button {
       background-color: #4CAF50; /* Green */
       border: none;
       color: white;
-      padding: 10px 20px;
-      text-align: center;
-      text-decoration: none;
-      display: inline-block;
-      font-size: 16px;
-      margin: 5px;
+      padding: 15px;
+      font-size: 1.1em;
+      margin: 10px;
       cursor: pointer;
       border-radius: 5px;
+      transition: background-color 0.3s ease; /* Smooth transition */
+      text-decoration: none; /* Remove underline */
+      display: inline-block;
     }
     .button:hover {
-      background-color: #3e8e41;
-    }
-    h1 {
-      margin-bottom: 20px; /* Add space below the heading */
+      background-color: #3e8e41; /* Darker green on hover */
     }
   </style>
 </head>
 <body>
-  <h1>REFUGE SERVER</h1>
-  <p>Welcome!!... if you're not a zombie.</p>
-  <a href="/supplies" class="button">Manage Supplies</a>
-  <a href="/alerts" class="button">View Alerts</a>
-  <a href="/modify_supply" class="button">Modify Supplies</a>
+  <header>
+    <h1>Refuge Server</h1>
+  </header>
+  <div class="container">
+    <p>Welcome! Please navigate using the options below:</p>
+    <a href="/supplies" class="button">View State Summary</a>
+    <a href="/modify_supply" class="button">Modify Supplies</a>
+  </div>
 </body>
 </html>

@@ -14,6 +14,7 @@ project(
 # Define the C standard:
 # See: https://cmake.org/cmake/help/latest/variable/CMAKE_CXX_STANDARD.html
 set(CMAKE_C_STANDARD 20)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # Include the `include` directory, where the source files are located.
 # See: https://cmake.org/cmake/help/latest/command/include_directories.html
