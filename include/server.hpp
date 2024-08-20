@@ -17,6 +17,7 @@
 #include <sys/stat.h>
 #include <sys/msg.h>
 #include <iostream>
+#include <unordered_map>
 #include <fcntl.h>
 #include <thread>
 #include <iomanip>
@@ -46,8 +47,64 @@ constexpr int PORTB = 9090;
 
 std::vector<int> client_sockets;
 std::mutex sockets_mutex;
+std::unordered_map<std::string, std::string> session_tokens;
 
+/**
+ * @brief Genera un token de sesión aleatorio.
+ * 
+ * Esta función genera un token de sesión de 32 caracteres en formato hexadecimal utilizando
+ * un generador de números aleatorios. Cada carácter del token es un dígito hexadecimal (0-9, a-f).
+ * 
+ * @return std::string El token de sesión generado.
+ */
+std::string generate_session_token();
+
+/**
+ * @brief Almacena un token de sesión asociado con un nombre de usuario.
+ * 
+ * Esta función almacena un token de sesión en el mapa `session_tokens`, asociando el token
+ * con el nombre de usuario proporcionado.
+ * 
+ * @param username Nombre de usuario asociado con el token de sesión.
+ * @param token Token de sesión a almacenar.
+ */
+void store_session_token(const std::string& username, const std::string& token);
+
+/**
+ * @brief Valida un token de sesión.
+ * 
+ * Esta función verifica si un token de sesión proporcionado existe en el mapa `session_tokens`.
+ * Si el token está presente, la función devuelve `true`. De lo contrario, devuelve `false`
+ * y muestra un mensaje de error en la salida estándar.
+ * 
+ * @param token Token de sesión a validar.
+ * @return bool `true` si el token es válido, `false` en caso contrario.
+ */
+bool validate_session_token(const std::string& token);
+
+/**
+ * @brief Calcula el valor hash de una contraseña.
+ * 
+ * Esta función genera un valor hash para una contraseña utilizando la función de hash estándar de C++.
+ * El valor hash es utilizado para comparar contraseñas almacenadas y proporcionadas.
+ * 
+ * @param password Contraseña para hashear.
+ * @return std::size_t Valor hash de la contraseña.
+ */
 std::size_t hash_password(const std::string& password);
+
+/**
+ * @brief Verifica las credenciales de un usuario.
+ * 
+ * Esta función compara la contraseña proporcionada con la almacenada en la base de datos de RocksDB.
+ * La contraseña almacenada se recupera de la base de datos utilizando el nombre de usuario proporcionado
+ * como clave. La comparación se realiza utilizando el valor hash de la contraseña.
+ * 
+ * @param db Puntero a la base de datos de RocksDB.
+ * @param username Nombre de usuario cuya contraseña se verifica.
+ * @param password Contraseña proporcionada para la verificación.
+ * @return bool `true` si las credenciales son válidas, `false` en caso contrario.
+ */
 bool check_credentials(rocksdb::DB* db, const std::string& username, const std::string& password);
 
 /** 
@@ -96,15 +153,6 @@ void remove_client_socket(int socket);
  * @param client_socket El socket del cliente a manejar.
  */
 void handle_client(int client_socket);
-
-/**
- * @brief Crea y configura un socket de servidor.
- * 
- * @param family La familia de direcciones (AF_INET para IPv4, AF_INET6 para IPv6).
- * @param port El puerto en el que el servidor escuchará las conexiones.
- * @return El descriptor del socket del servidor.
- */
-int create_server_socket(int family, int port);
 
 /**
  * @brief Procesa las conexiones del servidor.

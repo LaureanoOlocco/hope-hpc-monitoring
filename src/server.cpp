@@ -1,5 +1,31 @@
 #include "server.hpp"
 
+std::string generate_session_token() {
+    std::stringstream ss;
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<> dis(0, 15);
+
+    for (int i = 0; i < 32; i++) {
+        ss << std::hex << dis(gen);
+    }
+    return ss.str();
+}
+
+void store_session_token(const std::string& username, const std::string& token) {
+    session_tokens[token] = username;
+}
+
+bool validate_session_token(const std::string& token) {
+    auto it = session_tokens.find(token);
+    if (it != session_tokens.end()) {
+        return true;
+    } else {
+        std::cout << "Token no encontrado: " << token << std::endl;
+        return false;
+    }
+}
+
 std::size_t hash_password(const std::string& password) {
     return std::hash<std::string>{}(password);
 }
@@ -109,26 +135,81 @@ void processHTTPServer(rocksdb::DB* db, rocksdb::Status status){
     res.set_content(state_summary, "text/plain");
     });
 
-     svr.Get("/modify_supply", [](const Request& req, Response& res) {
+     svr.Get("/modify_supply", [db, status](const Request& req, Response& res) {
         std::string html = read_html_file("../html/login.html");
         res.set_content(html, "text/html");
     });
 
-     svr.Post("/login", [&](const Request& req, Response& res) {
+    svr.Post("/login", [&](const Request& req, Response& res) {
+        // Obtener el nombre de usuario y la contraseña de los parámetros de la solicitud
         auto username = req.get_param_value("username");
         auto password = req.get_param_value("password");
 
-        if (check_credentials(db, username, password))
-        {
+        // Verificar las credenciales del usuario
+        if (check_credentials(db, username, password)) {
+            // Generar un token de sesión
+            std::string token = generate_session_token();
+            
+            // Almacenar el token en el std::unordered_map con el nombre de usuario
+            store_session_token(username, token);
+
+            // Establecer una cookie con el token de sesión
+            res.set_header("Set-Cookie", "session_token=" + token + "; Path=/; HttpOnly");
+            
+            // Redirigir al usuario a la página de modificación
             res.set_redirect("/modify_form");
-        }
-        else
-        {
+        } else {
+            // Credenciales incorrectas
+            std::cout << "Intento de inicio de sesión fallido para el usuario: " << username << std::endl;
             res.set_content("Invalid username or password", "text/plain");
             res.status = 401;
         }
     });
 
+    svr.Get("/modify_form", [](const Request& req, Response& res) {
+        std::string html = read_html_file("../html/test.html");
+        res.set_content(html, "text/html");
+        
+    });
+
+    svr.Post("/modify", [db](const Request& req, Response& res) {
+        std::cout << "Solicitud POST recibida en /modify_form" << std::endl;
+
+        // Obtener el token de sesión desde la cabecera 'Cookie'
+        auto cookie_header = req.get_header_value("Cookie");
+        
+        // Extraer el token de la cookie
+        std::string token;
+        std::string prefix = "session_token=";
+        std::size_t start = cookie_header.find(prefix);
+        if (start != std::string::npos) {
+            start += prefix.length();
+            std::size_t end = cookie_header.find(';', start);
+            if (end == std::string::npos) {
+                end = cookie_header.length();
+            }
+            token = cookie_header.substr(start, end - start);
+        }
+       
+
+        // Valida el token de sesión
+        if (!validate_session_token(token)) {
+            res.set_content("You are not authorized to modify the supplies.", "text/plain");
+            res.status = 401;
+            return;
+        }
+
+        // Obtén los parámetros de la solicitud
+        auto supply_key = req.get_param_value("supply_key");
+        auto new_value = req.get_param_value("new_value");
+        std::string combined = supply_key + "," + new_value;
+        
+        // Aquí deberías implementar la lógica real para modificar los suministros
+        modify_supplies(db, combined);
+        
+        // Redirige a /modify_form
+        res.set_redirect("/modify_form");
+    });
     // Serve a simple text message at the /status path
     svr.Get("/status", [](const Request& req, Response& res) {
         res.set_content("Server is running!", "text/plain");

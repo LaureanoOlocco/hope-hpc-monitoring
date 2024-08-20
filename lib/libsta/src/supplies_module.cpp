@@ -57,8 +57,6 @@ std::string show_state_summary(rocksdb::DB* db, rocksdb::Status status) {
     return result.dump(4);
 }
 
-
-
 void modify_alerts(rocksdb::DB* db, const std::string& entry) {
 
         // Imprimir el valor de 'entry' para depuración
@@ -133,4 +131,55 @@ void modify_emergencies(rocksdb::DB* db, const std::string& timestamp, const std
     if (!s2.ok()) {
         std::cerr << "Error updating state summary: " << s2.ToString() << std::endl;
     }
+}
+
+void modify_supplies(rocksdb::DB* db, const std::string& suppString)
+{
+
+    std::string value;
+    rocksdb::Status s = db->Get(rocksdb::ReadOptions(), "state_summary", &value);
+    if (!s.ok()) {
+        std::cerr << "Error retrieving value for 'state_summary'" << ": " << s.ToString() << std::endl;
+    }
+    json summary = json::parse(value);
+
+    std::string clientKey = suppString.substr(0, suppString.find(","));
+    std::string clientVal = suppString.substr(suppString.find(",") + 1);
+
+    // Check if the requested supply exists
+    if (summary.contains("supplies"))
+    {
+        // Check if the supply key exists within supplies
+        bool supply_found = false;
+        for (auto& category : {"food", "medicine"}) {
+            if (summary["supplies"].contains(category) && summary["supplies"][category].contains(clientKey)) {
+                // Convert new_value to int
+                int value_int = std::stoi(clientVal);
+
+                // Update the supply value
+                summary["supplies"][category][clientKey] = value_int;
+
+                std::string new_summary = summary.dump(4);
+                rocksdb::Status s2 = db->Put(rocksdb::WriteOptions(), "state_summary", new_summary);
+                if (!s2.ok())
+                {
+                    std::cerr << "Error updating state summary: " << s2.ToString() << std::endl;
+                    return;
+                }
+
+                std::cout << "State summary supplies updated successfully." << std::endl;
+                supply_found = true;
+                break;  // Exit loop once supply is found and updated
+            }
+        }
+
+        if (!supply_found) {
+            std::cerr << "Error: Supply '" << clientKey << "' not found." << std::endl;
+        }
+    }
+    else
+    {
+        std::cerr << "Error 'supplies' object not found in state summary." << std::endl;
+    }
+    return;
 }

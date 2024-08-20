@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modify Supplies</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #333; /* Fondo gris oscuro */
+            color: #fff; /* Texto blanco */
+            display: flex;
+            justify-content: center; /* Centrar horizontalmente */
+            align-items: center; /* Centrar verticalmente */
+            height: 100vh; /* Altura completa de la pantalla */
+        }
+        .form-container {
+            background-color: #444; /* Fondo gris ligeramente más claro para el formulario */
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3); /* Sombra sutil */
+            width: 100%;
+            max-width: 400px; /* Máximo ancho del formulario */
+        }
+        .form-container h2 {
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+        .form-container label {
+            display: block; /* Etiquetas en nuevas líneas */
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        .form-container select, .form-container input[type="text"] {
+            width: 100%; /* Ancho completo del formulario */
+            padding: 10px;
+            border: none; /* Sin borde por defecto */
+            border-radius: 5px;
+            margin-bottom: 20px;
+            background-color: #555; /* Fondo gris oscuro para los inputs */
+            color: #fff; /* Texto blanco para los inputs */
+        }
+        .form-container input[type="submit"] {
+            background-color: #4CAF50; /* Verde */
+            border: none;
+            color: white;
+            padding: 15px;
+            font-size: 1.1em;
+            width: 100%; /* Ancho completo del botón */
+            cursor: pointer;
+            border-radius: 5px;
+            transition: background-color 0.3s ease; /* Transición suave */
+        }
+        .form-container input[type="submit"]:hover {
+            background-color: #3e8e41; /* Verde más oscuro al pasar el cursor */
+        }
+    </style>
+    <script>
+        // Lista de suministros según la categoría seleccionada
+        const supplies = {
+            food: [
+                { value: "meat", text: "Meat" },
+                { value: "vegetables", text: "Vegetables" },
+                { value: "fruits", text: "Fruits" },
+                { value: "water", text: "Water" }
+            ],
+            medicine: [
+                { value: "antibiotics", text: "Antibiotics" },
+                { value: "analgesics", text: "Analgesics" },
+                { value: "bandages", text: "Bandages" }
+            ]
+        };
+
+        // Función para actualizar los suministros disponibles según la categoría seleccionada
+        function updateSupplies() {
+            const categorySelect = document.getElementById('supply_category');
+            const supplySelect = document.getElementById('supply_key');
+            const selectedCategory = categorySelect.value;
+
+            // Limpiar el menú desplegable de suministros
+            supplySelect.innerHTML = '';
+
+            // Llenar el menú desplegable con los suministros de la categoría seleccionada
+            supplies[selectedCategory].forEach(supply => {
+                const option = document.createElement('option');
+                option.value = supply.value;
+                option.textContent = supply.text;
+                supplySelect.appendChild(option);
+            });
+        }
+    </script>
+</head>
+<body>
+    <div class="form-container">
+        <h2>Modify Supplies</h2>
+        <form action="/modify" method="post">
+            <label for="supply_category">Supply Category:</label>
+            <select name="supply_category" id="supply_category" onchange="updateSupplies()">
+                <option value="food">Food</option>
+                <option value="medicine">Medicine</option>
+            </select>
+
+            <label for="supply_key">Supply Key:</label>
+            <select name="supply_key" id="supply_key">
+                <!-- Las opciones se actualizarán dinámicamente -->
+            </select>
+
+            <label for="new_value">New Value:</label>
+            <input type="text" name="new_value" id="new_value" placeholder="Enter new value" required>
+
+            <input type="submit" value="Submit">
+        </form>
+    </div>
+
+    <script>
+        // Inicializar el menú desplegable de suministros al cargar la página
+        updateSupplies();
+    </script>
+</body>
+</html>
