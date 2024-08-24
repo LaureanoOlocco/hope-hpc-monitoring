@@ -187,13 +187,6 @@ void update_supplies(int client_socket, rocksdb::DB* db, rocksdb::Status status)
     char buffer[BUFFER_SIZE];
     ssize_t n;
 
-    // // Enviar solicitud al cliente para nuevos suministros
-    // std::string prompt = "Enter the new supplies:\n ";
-    // if (send(client_socket, prompt.c_str(), prompt.size(), 0) < 0) {
-    //     std::cerr << "Error sending prompt to client" << std::endl;
-    //     return;
-    // }
-
     // Recibir respuesta del cliente
     n = recv(client_socket, buffer, BUFFER_SIZE - 1, 0);
     if (n <= 0) {
@@ -215,26 +208,3 @@ void update_supplies(int client_socket, rocksdb::DB* db, rocksdb::Status status)
         send(client_socket, error_message.c_str(), error_message.size(), 0);
     }
 }
-
-// void update_supplies(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
-//     // update_supplies();
-//     char buffer[BUFFER_SIZE];
-//     ssize_t n;
-
-//     send(client_socket, "Enter the new supplies: ", 17, 0);
-//     n = recv(client_socket, buffer, BUFFER_SIZE, 0);
-//     if (n <= 0)
-//     {
-//         std::cerr << "Error reading from client" << std::endl;
-//         exit(EXIT_FAILURE);
-//     }
-//     buffer[n] = '\0';
-//     std::string supplies = std::string(buffer);
-//     // std::string cKey = supplies.substr(0, supplies.find(","));
-//     // std::string cVal = supplies.substr(supplies.find(",") + 1);
-//     modify_supplies(db, supplies);
-//     send(client_socket, "Supplies updated.", 17, 0);
-//     //refuge_state(client_sock, db, status);
-
-//     return;
-// }

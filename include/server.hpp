@@ -219,4 +219,20 @@ void handle_invasion(const infected_data& data, rocksdb::DB* db, rocksdb::Status
  */
 void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status);
 
+/**
+ * @brief Autentica al cliente basado en el nombre de usuario y la contraseña recibidos.
+ * 
+ * Esta función recibe un nombre de usuario y una contraseña del cliente a través del socket, los valida usando una base de datos RocksDB, y envía una respuesta al cliente indicando si la autenticación fue exitosa o no. Si la autenticación falla, cierra el socket del cliente.
+ * 
+ * @param client_socket El descriptor del socket del cliente desde el cual se reciben el nombre de usuario y la contraseña.
+ * @param db Puntero a la instancia de la base de datos RocksDB que se utiliza para verificar las credenciales del cliente.
+ * 
+ * @return int Código de retorno indicando el resultado de la autenticación:
+ *         - 0 si la autenticación fue exitosa.
+ *         - 1 si la autenticación falló o si hubo un error en la recepción de datos.
+ * 
+ * @note La función asume que la función `check_credentials` se encarga de validar las credenciales del usuario. Los mensajes de respuesta son enviados al cliente para confirmar la recepción de los datos y el resultado de la autenticación.
+ */
+int authenticate_client(int client_socket, rocksdb::DB* db);
+
 #endif // SERVER_HPP

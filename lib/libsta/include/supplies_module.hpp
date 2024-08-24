@@ -84,5 +84,19 @@ void modify_alerts(rocksdb::DB* db, const std::string& entry);
  */
 void modify_emergencies(rocksdb::DB* db, const std::string& timestamp, const std::string& emergencyMessage);
 
-void update_supplies(int client_sock, rocksdb::DB* db, rocksdb::Status status);
+/**
+ * @brief Actualiza los suministros en la base de datos y comunica el resultado al cliente.
+ * 
+ * Esta función recibe un mensaje del cliente a través del socket, que contiene la información de los suministros. Luego, actualiza la base de datos RocksDB con esta información y envía una respuesta al cliente indicando el éxito o el fracaso de la operación.
+ * 
+ * @param client_socket El descriptor del socket del cliente desde el cual se recibe el mensaje.
+ * @param db Puntero a la instancia de la base de datos RocksDB que se utilizará para actualizar los suministros.
+ * @param status El estado de la operación de la base de datos (en este contexto, este parámetro no se utiliza directamente dentro de la función, pero puede ser útil para la implementación futura o para la validación).
+ * 
+ * @throws std::exception Si ocurre un error al intentar actualizar los suministros en la base de datos, se captura la excepción y se envía un mensaje de error al cliente.
+ * 
+ * @note La función asume que la función `modify_supplies` se encarga de los detalles de la actualización en la base de datos. El tamaño del buffer para recibir datos del cliente está determinado por `BUFFER_SIZE`.
+ */
+void update_supplies(int client_socket, rocksdb::DB* db, rocksdb::Status status);
+
 #endif // SUPPLIES_DATA_MODULE_HPP
