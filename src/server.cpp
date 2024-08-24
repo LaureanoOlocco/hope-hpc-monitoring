@@ -59,38 +59,6 @@ std::string read_html_file(const std::string& filename) {
     }
 }
 
-void processServer(int server_socket, AddressFamily address_family) {
-    std::cout << std::endl << "[*] Procesando Server (";
-    if (address_family == AddressFamily::IPV4) {
-        std::cout << "IPv4)";
-    } else {
-        std::cout << "IPv6)";
-    }
-    std::cout.flush();
-    
-    while (true) {
-        struct sockaddr_storage client_addr;
-        socklen_t addr_len = sizeof(client_addr);
-        int client_socket = accept(server_socket, (struct sockaddr*)&client_addr, &addr_len);
-        if (client_socket < 0) {
-            std::cerr << "Accept failed: " << strerror(errno) << std::endl;
-            continue;
-        }
-        std::cout << "Client connected." << std::endl;
-        std::cout.flush();
-
-        // Agregar el socket del cliente al vector
-        {
-            std::lock_guard<std::mutex> lock(sockets_mutex);
-            client_sockets.push_back(client_socket);
-        }
-
-        // Crear un nuevo hilo para manejar la conexión del cliente
-        std::thread client_thread(handle_client, client_socket);
-        client_thread.detach();  // Desprender el hilo para que continúe en segundo plano
-    }
-}
-
 void processAlerts(infected_data* shared_infected_data, std::mutex* mtx, std::condition_variable* cv, bool* data_ready) {
     // Imprimir el ID del thread y un mensaje indicando que se están procesando alertas
     
@@ -248,16 +216,126 @@ void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Stat
    // std::cerr << "Updated emergencies with timestamp: " << data.timestamp << " and message: " << data.message << std::endl;
 }
 
-void handle_client(int client_socket) {
-    char buffer[1024];
-    ssize_t bytes_received = recv(client_socket, buffer, sizeof(buffer) - 1, 0);
-    if (bytes_received > 0) {
-        buffer[bytes_received] = '\0';  // Asegurar que la cadena esté terminada
-        std::cout << "Received data: " << buffer << std::endl;
+void processServer(int server_socket, AddressFamily address_family, rocksdb::DB* db, rocksdb::Status status) {
+    std::cout << "[*] Processing Server (";
+    if (address_family == AddressFamily::IPV4) {
+        std::cout << "IPv4)" << std::endl;
+    } else {
+        std::cout << "IPv6)" << std::endl;
+    }
+    std::cout.flush();
 
-        // Enviar una respuesta al cliente (ejemplo)
-        std::string response = "Data received";
-        send(client_socket, response.c_str(), response.size(), 0);
+    while (true) {
+        struct sockaddr_storage client_addr;
+        socklen_t addr_len = sizeof(client_addr);
+        int client_socket = accept(server_socket, (struct sockaddr*)&client_addr, &addr_len);
+        if (client_socket < 0) {
+            std::cerr << "Accept failed: " << strerror(errno) << std::endl;
+            continue;
+        }
+
+        std::cout << "Client connected." << std::endl;
+        std::cout.flush();
+
+        // Crear un nuevo hilo para manejar la conexión del cliente
+        std::thread client_thread(handle_client, client_socket, db, status);
+        client_thread.detach();  // Desprender el hilo para que continúe en segundo plano
+    }
+}
+
+int authenticate_client(int client_socket, rocksdb::DB* db) {
+    char buffer[BUFFER_SIZE];
+    ssize_t bytes_received;
+
+    // Recibir usuario del cliente
+    bytes_received = recv(client_socket, buffer, sizeof(buffer), 0);
+    if (bytes_received < 0) {
+        perror("recv");
+        close(client_socket);
+        return 1;
+    }
+    buffer[bytes_received] = '\0'; // Asegurar que el buffer sea una cadena válida
+    std::string username(buffer);
+
+    send(client_socket, "Username received", strlen("Username received"), 0);
+
+    // Recibir contraseña del cliente
+    bytes_received = recv(client_socket, buffer, sizeof(buffer), 0);
+    if (bytes_received < 0) {
+        perror("recv");
+        close(client_socket);
+        return 1;
+    }
+    buffer[bytes_received] = '\0'; // Asegurar que el buffer sea una cadena válida
+    std::string password(buffer);
+
+    if (check_credentials(db, username, password)) {
+        send(client_socket, "Authentication OK\n", strlen("Authentication OK"), 0);
+        return 0; // Autenticación exitosa
+    } else {
+        send(client_socket, "Authentication failed", strlen("Authentication failed"), 0);
+        close(client_socket);
+        return 1; // Autenticación fallida
+    }
+}
+
+void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
+    char buffer[BUFFER_SIZE];
+    int choice;
+    // Mensaje de menú
+    const std::string menu = "\n1. Consultar estado del refugio\n2. Actualizar estado del refugio\n3. Salir\n";
+
+    std::cout << "[*] TCP connection established" << std::endl;
+
+    // Enviar menú al cliente
+    if (send(client_socket, menu.c_str(), menu.size(), 0) < 0) {
+        std::cerr << "Error sending menu to client" << std::endl;
+        close(client_socket);
+        return;
+    }
+
+    while (true) {
+        // Recibir opción del cliente
+        ssize_t bytes_received = recv(client_socket, &choice, sizeof(choice), 0);
+        if (bytes_received <= 0) {
+            std::cerr << "[*] Error receiving choice or client disconnected" << std::endl;
+            break;
+        }
+
+        switch (choice) {
+            case 1: {
+                std::string summary = show_state_summary(db, status);
+                if (send(client_socket, summary.c_str(), summary.size(), 0) < 0) {
+                    std::cerr << "Error sending summary to client" << std::endl;
+                    close(client_socket);
+                    return;
+                }
+                break;
+            }
+            case 2: {
+                // Lógica para actualizar estado del refugio
+                if (authenticate_client(client_socket, db) != 0) {
+                std::cerr << "Client authentication failed" << std::endl;
+                return; // Si la autenticación falla, cerrar la conexión
+                }
+
+                else{
+                    
+                    update_supplies(client_socket, db, status);
+
+                }
+
+                break;
+            }
+            case 3: {
+                std::cout << "Client requested to close connection" << std::endl;
+                close(client_socket);
+                return;
+            }
+            default:
+                std::cerr << "Invalid choice received" << std::endl;
+                break;
+        }
     }
 
     // Cerrar el socket cuando se termine de manejar el cliente
@@ -328,12 +406,13 @@ int main() {
 
 
 
-    // std::thread serverThreadIPv4(processServer, server_socket_ipv4, AddressFamily::IPV4);
-    // std::thread serverThreadIPv6(processServer, server_socket_ipv6, AddressFamily::IPV6);
-    std::thread serverThreadIPv4(processServer, ipv4Connection.getSocket(), AddressFamily::IPV4);
-    std::thread serverThreadIPv6(processServer, ipv6Connection.getSocket(), AddressFamily::IPV6);
+    std::thread serverThreadIPv4(processServer, ipv4Connection.getSocket(), AddressFamily::IPV4, db, status);
     serverThreadIPv4.detach();
-    serverThreadIPv6.detach();
+    
+    // std::thread serverThreadIPv4(processServer, ipv4Connection.getSocket(), AddressFamily::IPV4);
+    // //std::thread serverThreadIPv6(processServer, ipv6Connection.getSocket(), AddressFamily::IPV6);
+    // serverThreadIPv4.detach();
+    // //serverThreadIPv6.detach();
     
 
     while (true){

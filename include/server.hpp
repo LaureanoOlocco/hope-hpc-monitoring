@@ -152,8 +152,8 @@ void remove_client_socket(int socket);
  * 
  * @param client_socket El socket del cliente a manejar.
  */
-void handle_client(int client_socket);
-
+//void handle_client(int client_socket);
+void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status);
 /**
  * @brief Procesa las conexiones del servidor.
  * 
@@ -162,8 +162,8 @@ void handle_client(int client_socket);
  * @param server_socket El socket del servidor para aceptar conexiones.
  * @param address_family La familia de direcciones del servidor (IPv4 o IPv6).
  */
-void processServer(int server_socket, AddressFamily address_family);
-
+//void processServer(int server_socket, AddressFamily address_family);
+void processServer(int server_socket, AddressFamily address_family, rocksdb::DB* db, rocksdb::Status status);
 /**
  * @brief Procesa alertas.
  * 

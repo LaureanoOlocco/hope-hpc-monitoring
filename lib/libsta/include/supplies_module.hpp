@@ -84,5 +84,5 @@ void modify_alerts(rocksdb::DB* db, const std::string& entry);
  */
 void modify_emergencies(rocksdb::DB* db, const std::string& timestamp, const std::string& emergencyMessage);
 
-
+void update_supplies(int client_sock, rocksdb::DB* db, rocksdb::Status status);
 #endif // SUPPLIES_DATA_MODULE_HPP

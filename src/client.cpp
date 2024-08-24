@@ -1,10 +1,184 @@
-#include <iostream>
-#include <cstring>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <unistd.h>
+#include "client.hpp"
 
-constexpr int PORT = 8080; // Same port as defined in the server
+std::string receive_message(int client_socket) {
+    char buffer[1024] = {0};
+    ssize_t valread = recv(client_socket, buffer, sizeof(buffer) - 1, 0);
+    
+    // Verifica si la recepción fue exitosa
+    if (valread > 0) {
+        buffer[valread] = '\0'; // Asegura que el buffer esté terminado en nulo
+        std::string message(buffer);
+        
+        // Imprime el mensaje de forma formateada
+        std::cout << "\n========================== Refuge Server ==========================" << std::endl;
+        std::cout << message << std::endl;
+        std::cout << "===================================================================" << std::endl;
+        std::cout.flush(); // Asegura que se imprima de inmediato
+
+        return message; // Devuelve el mensaje recibido como std::string
+    } else {
+        std::cerr << "Error receiving message from server" << std::endl;
+        return ""; // Devuelve una cadena vacía en caso de error
+    }
+}
+
+std::string get_password() {
+    termios oldt, newt;
+    std::string password;
+
+    tcgetattr(STDIN_FILENO, &oldt); // Obtén los atributos actuales de la terminal
+    newt = oldt;
+    newt.c_lflag &= ~(ECHO); // Desactiva el eco de la entrada
+    tcsetattr(STDIN_FILENO, TCSANOW, &newt); // Aplica los nuevos atributos
+
+    std::getline(std::cin, password); // Lee la entrada del usuario
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &oldt); // Restaura los atributos originales
+
+    return password;
+}
+
+int logUser(int client_socket) {
+    std::string message;
+
+    // Solicitar el nombre de usuario
+    std::cout << "\nEnter Username (type 'fin' to quit): ";
+    std::getline(std::cin, message);
+
+    if (send(client_socket, message.c_str(), message.length(), 0) < 0) {
+        std::cerr << "Error sending username" << std::endl;
+        throw std::runtime_error("Send failed");
+    }
+
+    if (message == "fin") {
+        std::cout << "Closing TCP connection as requested by user" << std::endl;
+        close(client_socket);
+        return -1;
+    }
+
+    // Recibir y mostrar respuesta del servidor para el nombre de usuario
+    std::string username_response = receive_message(client_socket);
+
+    // Solicitar la contraseña
+    std::cout << "Enter Password (type 'fin' to quit): ";
+    //std::getline(std::cin, message);
+    std::string password = get_password(); // Usa get_password para ocultar la entrada
+
+    if (send(client_socket, message.c_str(), message.length(), 0) < 0) {
+        std::cerr << "Error sending password" << std::endl;
+        throw std::runtime_error("Send failed");
+    }
+
+    if (message == "fin") {
+        std::cout << "Closing TCP connection as requested by user" << std::endl;
+        //close(client_socket);
+        return -1;
+    }
+
+    // Recibir y mostrar respuesta del servidor para la contraseña
+    std::string password_response = receive_message(client_socket);
+
+    if (password_response == "Authentication failed") {
+       //std::cerr << "Authentication failed. Closing TCP connection" << std::endl;
+        //close(client_socket);
+        return -1;
+    }
+
+    return 0;
+}
+
+void send_supplies(int client_socket) {
+    std::string supplies;
+
+    // Solicitar los nuevos suministros al usuario
+    std::cout << "\nEnter the new supplies (type 'fin' to quit): ";
+    std::getline(std::cin, supplies);
+
+    // Verificar si el usuario desea salir
+    if (supplies == "fin") {
+        std::cout << "Exiting supplies input..." << std::endl;
+        return;
+    }
+
+    // Enviar los suministros al servidor
+    if (send(client_socket, supplies.c_str(), supplies.length(), 0) < 0) {
+        std::cerr << "Error sending supplies" << std::endl;
+        throw std::runtime_error("Send failed");
+    }
+
+    // Recibir y mostrar la respuesta del servidor
+    std::string supplies_response = receive_message(client_socket);
+    
+    // Mostrar la respuesta del servidor en la consola
+    //std::cout << supplies_response << std::endl;
+}
+
+void menu(int client_socket, const std::string& menu_str) {
+
+    int choice;
+
+    while (true) {
+
+        // Solicitar entrada al usuario
+        std::cout << "Enter your choice: ";
+        std::cin >> choice;
+
+        // Manejar errores de entrada
+        if (std::cin.fail()) {
+            std::cerr << "Invalid input. Please enter a valid number." << std::endl;
+            std::cin.clear(); // Limpiar el flag de error
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // Descartar la entrada inválida
+            continue;
+        }
+
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // Consumir el carácter de nueva línea
+
+        // Enviar la opción al servidor
+        if (send(client_socket, &choice, sizeof(choice), 0) < 0) {
+            std::cerr << "Error al enviar la opción al servidor" << std::endl;
+            break;
+        }
+
+        switch (choice) {
+            case 1:
+                // Llamar a la función para recibir el mensaje del servidor
+                receive_message(client_socket);
+                std::cout << "\n========================== Refuge Server ==========================" << std::endl;
+                std::cout << menu_str;
+                std::cout << "===================================================================" << std::endl;
+                break;
+            case 2:
+                // Llamar a la función de autenticación de usuario
+                if (logUser(client_socket) == 0) {
+                    // Si la autenticación es exitosa, permitir enviar suministros
+                    send_supplies(client_socket);
+                    std::cout << "\n========================== Refuge Server ==========================" << std::endl;
+                    std::cout << menu_str;
+                    std::cout << "===================================================================" << std::endl;
+                    
+                    return; // Salir del menú si la autenticación es exitosa
+                } 
+                else { 
+
+                   std::cout << "\n========================== Refuge Server ==========================" << std::endl;
+                    std::cout << "Authentication failed. Please run the program again." << std::endl;
+                    std::cout << "===================================================================" << std::endl;
+                    std::exit(EXIT_SUCCESS);
+                   
+                 }
+
+
+            case 3:
+                std::cout << "Closing TCP connection as requested by user" << std::endl;
+                close(client_socket);
+                std::exit(EXIT_SUCCESS);
+            
+            default:
+                std::cout << "Invalid choice" << std::endl;
+                break;
+        }
+    }
+}
 
 int main() {
     // Crear socket
@@ -27,23 +201,18 @@ int main() {
         return 1;
     }
 
-    // Enviar datos al servidor
-    const char* message = "Hello, Server!";
-    send(client_socket, message, strlen(message), 0);
+   // Recibir el menú inicial del servidor
+   std::string menu_str = receive_message(client_socket);
 
-    // Recibir respuesta del servidor
-    char buffer[1024] = {0};
-    ssize_t bytes_received = recv(client_socket, buffer, sizeof(buffer) - 1, 0);
-    if (bytes_received > 0) {
-        buffer[bytes_received] = '\0';  // Asegurar que la cadena esté terminada
-        std::cout << "Server response: " << buffer << std::endl;
-    } else {
-        std::cerr << "Error al recibir datos del servidor\n";
+    while (true) {
+        menu(client_socket, menu_str);
+        //receive_message(client_socket);
+        // Mostrar el menú nuevamente después de salir de la función menu
+        //std::cout << menu_str;
+
     }
 
-    for(;;){}
-
-    // Cerrar el socket
+    // Cerrar el socket antes de salir
     close(client_socket);
 
     return 0;
