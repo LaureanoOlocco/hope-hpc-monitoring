@@ -208,3 +208,4 @@ void update_supplies(int client_socket, rocksdb::DB* db, rocksdb::Status status)
         send(client_socket, error_message.c_str(), error_message.size(), 0);
     }
 }
+

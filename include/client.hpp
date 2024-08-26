@@ -8,8 +8,12 @@
 #include <cstdlib>
 #include <unistd.h>
 #include <stdexcept>
+#include <thread>
 #include <termios.h>
 #include <limits>
+#include <poll.h>
+
+#define MAX 1024
 //#include "cppSocket.hpp"
 constexpr int PORT = 8080; // Same port as defined in the server
 /**

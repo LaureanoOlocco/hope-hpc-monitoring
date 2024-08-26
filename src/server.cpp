@@ -202,7 +202,7 @@ void handle_invasion(const infected_data& data, rocksdb::DB* db, rocksdb::Status
 
 }
 
-void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status) {
+void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status, std::vector<int>& clients_socket) {
     // Comprobar el estado de la base de datos antes de realizar operaciones
     if (!status.ok()) {
         std::cerr << "Database status error: " << status.ToString() << std::endl;
@@ -213,7 +213,27 @@ void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Stat
     modify_emergencies(db, data.timestamp, data.message);
 
     // Imprimir la entrada actualizada
-   // std::cerr << "Updated emergencies with timestamp: " << data.timestamp << " and message: " << data.message << std::endl;
+    // std::cerr << "EMERGENCY ALERT: " << data.timestamp << " and message: " << data.message << std::endl;
+    std::string emergency_message = "EMERGENCY ALERT: " + data.message + " at " + data.timestamp;
+
+    for (auto it = clients_socket.begin(); it != clients_socket.end(); ) {
+
+        int client_socket = *it;
+        
+        if (send(client_socket, emergency_message.c_str(), emergency_message.size(), 0) == -1) {
+
+            std::cerr << "Error sending emergency message to client socket " << client_socket << std::endl;
+            // Cerrar el socket y eliminarlo del vector si hay un error
+            close(client_socket);
+            it = clients_socket.erase(it);  // Elimina el socket del vector
+        } 
+        else {
+
+            ++it;  // Avanzar al siguiente socket solo si el envío fue exitoso
+        }
+    }
+
+    exit(EXIT_FAILURE);
 }
 
 void processServer(int server_socket, AddressFamily address_family, rocksdb::DB* db, rocksdb::Status status) {
@@ -241,6 +261,67 @@ void processServer(int server_socket, AddressFamily address_family, rocksdb::DB*
         std::thread client_thread(handle_client, client_socket, db, status);
         client_thread.detach();  // Desprender el hilo para que continúe en segundo plano
     }
+}
+
+void add_client_socket(int socket) {
+    std::lock_guard<std::mutex> lock(sockets_mutex);
+    client_sockets.push_back(socket);
+}
+
+void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
+    
+    ClientGuard guard(client_socket);  // RAII para manejar recursos
+
+    add_client_socket(client_socket);
+
+
+    char buffer[BUFFER_SIZE];
+    int choice;
+    const std::string menu = "\n1. Consultar estado del refugio\n2. Actualizar estado del refugio\n3. Salir\n";
+
+    std::cout << "[*] TCP connection established" << std::endl;
+
+    if (send(client_socket, menu.c_str(), menu.size(), 0) < 0) {
+        std::cerr << "Error sending menu to client" << std::endl;
+        return; // La limpieza se maneja automáticamente
+    }
+
+    while (true) {
+        ssize_t bytes_received = recv(client_socket, &choice, sizeof(choice), 0);
+        if (bytes_received <= 0) {
+            std::cerr << "[*] Error receiving choice or client disconnected" << std::endl;
+            break;
+        }
+
+        switch (choice) {
+            case 1: {
+                std::string summary = show_state_summary(db, status);
+                if (send(client_socket, summary.c_str(), summary.size(), 0) < 0) {
+                    std::cerr << "Error sending summary to client" << std::endl;
+                    return;  // La limpieza se maneja automáticamente
+                }
+                break;
+            }
+            case 2: {
+                if (authenticate_client(client_socket, db) != 0) {
+                    std::cerr << "Client authentication failed" << std::endl;
+                    return;  // La limpieza se maneja automáticamente
+                } else {
+                    update_supplies(client_socket, db, status);
+                }
+                break;
+            }
+            case 3: {
+                std::cout << "Client requested to close connection" << std::endl;
+                return;  // La limpieza se maneja automáticamente
+            }
+            default:
+                std::cerr << "Invalid choice received" << std::endl;
+                break;
+        }
+    }
+
+    // No es necesario tener un bloque específico para la limpieza manual
 }
 
 int authenticate_client(int client_socket, rocksdb::DB* db) {
@@ -276,78 +357,6 @@ int authenticate_client(int client_socket, rocksdb::DB* db) {
         send(client_socket, "Authentication failed", strlen("Authentication failed"), 0);
         close(client_socket);
         return 1; // Autenticación fallida
-    }
-}
-
-void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
-    char buffer[BUFFER_SIZE];
-    int choice;
-    // Mensaje de menú
-    const std::string menu = "\n1. Consultar estado del refugio\n2. Actualizar estado del refugio\n3. Salir\n";
-
-    std::cout << "[*] TCP connection established" << std::endl;
-
-    // Enviar menú al cliente
-    if (send(client_socket, menu.c_str(), menu.size(), 0) < 0) {
-        std::cerr << "Error sending menu to client" << std::endl;
-        close(client_socket);
-        return;
-    }
-
-    while (true) {
-        // Recibir opción del cliente
-        ssize_t bytes_received = recv(client_socket, &choice, sizeof(choice), 0);
-        if (bytes_received <= 0) {
-            std::cerr << "[*] Error receiving choice or client disconnected" << std::endl;
-            break;
-        }
-
-        switch (choice) {
-            case 1: {
-                std::string summary = show_state_summary(db, status);
-                if (send(client_socket, summary.c_str(), summary.size(), 0) < 0) {
-                    std::cerr << "Error sending summary to client" << std::endl;
-                    close(client_socket);
-                    return;
-                }
-                break;
-            }
-            case 2: {
-                // Lógica para actualizar estado del refugio
-                if (authenticate_client(client_socket, db) != 0) {
-                std::cerr << "Client authentication failed" << std::endl;
-                return; // Si la autenticación falla, cerrar la conexión
-                }
-
-                else{
-                    
-                    update_supplies(client_socket, db, status);
-
-                }
-
-                break;
-            }
-            case 3: {
-                std::cout << "Client requested to close connection" << std::endl;
-                close(client_socket);
-                return;
-            }
-            default:
-                std::cerr << "Invalid choice received" << std::endl;
-                break;
-        }
-    }
-
-    // Cerrar el socket cuando se termine de manejar el cliente
-    close(client_socket);
-
-    // Eliminar el socket del vector después de cerrar la conexión
-    {
-        std::lock_guard<std::mutex> lock(sockets_mutex);
-        auto it = std::remove(client_sockets.begin(), client_sockets.end(), client_socket);
-        if (it != client_sockets.end()) {
-            client_sockets.erase(it, client_sockets.end());
-        }
     }
 }
 
@@ -422,7 +431,7 @@ int main() {
 
         if (emergency_ready) {
             // Procesar la emergencia
-            handle_emergency(shared_emergency_data, db, status);
+            handle_emergency(shared_emergency_data, db, status, client_sockets);
             emergency_ready = false; // Preparar para nuevas emergencias
         } else if (data_ready) {
             // Procesar la alerta

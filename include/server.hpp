@@ -217,7 +217,7 @@ void handle_invasion(const infected_data& data, rocksdb::DB* db, rocksdb::Status
  * @param db Puntero a la base de datos RocksDB.
  * @param status Estado de la base de datos.
  */
-void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status);
+void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status, std::vector<int>& clients_socket) ;
 
 /**
  * @brief Autentica al cliente basado en el nombre de usuario y la contraseña recibidos.
@@ -234,5 +234,49 @@ void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Stat
  * @note La función asume que la función `check_credentials` se encarga de validar las credenciales del usuario. Los mensajes de respuesta son enviados al cliente para confirmar la recepción de los datos y el resultado de la autenticación.
  */
 int authenticate_client(int client_socket, rocksdb::DB* db);
+
+/**
+ * @class ClientGuard
+ * @brief Clase de utilidad para manejar el cierre de un socket de cliente y la eliminación
+ *        del socket del vector de sockets. Utiliza RAII para asegurar que los recursos
+ *        se liberen correctamente.
+ *
+ * La clase `ClientGuard` se asegura de que, cuando un objeto de esta clase sale de su
+ * alcance, el socket de cliente asociado se cierra y se elimina del vector de `client_sockets`.
+ * Esto es útil para manejar situaciones donde el manejo de excepciones o retornos prematuros
+ * podría resultar en fugas de recursos o dejar sockets abiertos.
+ */
+class ClientGuard {
+private:
+    int client_socket; ///< Descriptor de archivo del socket del cliente
+
+public:
+    /**
+     * @brief Constructor que inicializa el guardián con un socket de cliente.
+     * @param socket Descriptor de archivo del socket del cliente a manejar.
+     */
+    ClientGuard(int socket) : client_socket(socket) {}
+
+    /**
+     * @brief Destructor que cierra el socket del cliente y lo elimina del vector.
+     *
+     * Este destructor asegura que el socket de cliente sea cerrado y eliminado
+     * del vector `client_sockets` cuando el objeto `ClientGuard` sale de su alcance.
+     */
+    ~ClientGuard() {
+        // Cerrar el socket del cliente
+        if (client_socket != -1) {
+            close(client_socket);
+            
+        }
+
+        // Eliminar el socket del vector de sockets
+        std::lock_guard<std::mutex> lock(sockets_mutex);
+        auto it = std::remove(client_sockets.begin(), client_sockets.end(), client_socket);
+        if (it != client_sockets.end()) {
+            client_sockets.erase(it, client_sockets.end());
+        }
+    }
+};
 
 #endif // SERVER_HPP

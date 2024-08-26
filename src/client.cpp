@@ -1,5 +1,27 @@
 #include "client.hpp"
 
+
+void handle_server_messages(int client_socket) {
+    char input[1024];
+    while (true) {
+        ssize_t n = recv(client_socket, input, sizeof(input) - 1, MSG_DONTWAIT);
+
+        if (n < 0) {
+            // Error en la recepción, ignorar temporalmente
+            continue;
+        } else if (n == 0) {
+            // El servidor se desconectó
+            std::cout << "\nServer Disconnected\n";
+            close(client_socket);
+            exit(EXIT_FAILURE);
+        }
+
+        input[n] = '\0'; // Asegura que el buffer esté terminado en nulo
+        std::cout << "\n" << input << "\n";
+        memset(input, 0, sizeof(input)); // Limpia el buffer
+    }
+}
+
 std::string receive_message(int client_socket) {
     char buffer[1024] = {0};
     ssize_t valread = recv(client_socket, buffer, sizeof(buffer) - 1, 0);
@@ -113,72 +135,156 @@ void send_supplies(int client_socket) {
     //std::cout << supplies_response << std::endl;
 }
 
-void menu(int client_socket, const std::string& menu_str) {
+// void menu(int client_socket, const std::string& menu_str) {
 
+//     int choice;
+
+//     while (true) {
+
+//         // Solicitar entrada al usuario
+//         std::cout << "Enter your choice: ";
+//         std::cin >> choice;
+
+//         // Manejar errores de entrada
+//         if (std::cin.fail()) {
+//             std::cerr << "Invalid input. Please enter a valid number." << std::endl;
+//             std::cin.clear(); // Limpiar el flag de error
+//             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // Descartar la entrada inválida
+//             continue;
+//         }
+
+//         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // Consumir el carácter de nueva línea
+
+//         // Enviar la opción al servidor
+//         if (send(client_socket, &choice, sizeof(choice), 0) < 0) {
+//             std::cerr << "Error al enviar la opción al servidor" << std::endl;
+//             break;
+//         }
+
+//         switch (choice) {
+//             case 1:
+//                 // Llamar a la función para recibir el mensaje del servidor
+//                 receive_message(client_socket);
+//                 std::cout << "\n========================== Refuge Server ==========================" << std::endl;
+//                 std::cout << menu_str;
+//                 std::cout << "===================================================================" << std::endl;
+//                 break;
+//             case 2:
+//                 // Llamar a la función de autenticación de usuario
+//                 if (logUser(client_socket) == 0) {
+//                     // Si la autenticación es exitosa, permitir enviar suministros
+//                     send_supplies(client_socket);
+//                     std::cout << "\n========================== Refuge Server ==========================" << std::endl;
+//                     std::cout << menu_str;
+//                     std::cout << "===================================================================" << std::endl;
+//                     break;
+//                     //return; // Salir del menú si la autenticación es exitosa
+//                 } 
+//                 else { 
+
+//                    std::cout << "\n========================== Refuge Server ==========================" << std::endl;
+//                     std::cout << "Authentication failed. Please run the program again." << std::endl;
+//                     std::cout << "===================================================================" << std::endl;
+//                     std::exit(EXIT_SUCCESS);
+                   
+//                  }
+
+
+//             case 3:
+//                 std::cout << "Closing TCP connection as requested by user" << std::endl;
+//                 close(client_socket);
+//                 std::exit(EXIT_SUCCESS);
+            
+//             default:
+//                 std::cout << "Invalid choice" << std::endl;
+//                 break;
+//         }
+//     }
+// }
+
+void menu(int client_socket, const std::string& menu_str) {
     int choice;
+    struct pollfd fds[2];
+    
+    fds[0].fd = STDIN_FILENO; // Entrada estándar
+    fds[0].events = POLLIN; // Eventos de lectura
+
+    fds[1].fd = client_socket; // Socket del cliente
+    fds[1].events = POLLIN; // Eventos de lectura
 
     while (true) {
+        int ret = poll(fds, 2, 250); // Espera hasta 1 segundo
 
-        // Solicitar entrada al usuario
-        std::cout << "Enter your choice: ";
-        std::cin >> choice;
-
-        // Manejar errores de entrada
-        if (std::cin.fail()) {
-            std::cerr << "Invalid input. Please enter a valid number." << std::endl;
-            std::cin.clear(); // Limpiar el flag de error
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // Descartar la entrada inválida
-            continue;
-        }
-
-        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // Consumir el carácter de nueva línea
-
-        // Enviar la opción al servidor
-        if (send(client_socket, &choice, sizeof(choice), 0) < 0) {
-            std::cerr << "Error al enviar la opción al servidor" << std::endl;
+        if (ret < 0) {
+            std::cerr << "Error en poll()" << std::endl;
             break;
         }
 
-        switch (choice) {
-            case 1:
-                // Llamar a la función para recibir el mensaje del servidor
-                receive_message(client_socket);
-                std::cout << "\n========================== Refuge Server ==========================" << std::endl;
-                std::cout << menu_str;
-                std::cout << "===================================================================" << std::endl;
+        if (fds[1].revents & POLLIN) {
+            // Datos disponibles en el socket del cliente
+            handle_server_messages(client_socket);
+        }
+
+        if (fds[0].revents & POLLIN) {
+            // Datos disponibles en la entrada estándar
+            //std::cout << "Enter your choice: ";
+            std::cin >> choice;
+
+            // Manejar errores de entrada
+            if (std::cin.fail()) {
+                std::cerr << "Invalid input. Please enter a valid number." << std::endl;
+                std::cin.clear(); // Limpiar el flag de error
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // Descartar la entrada inválida
+                continue;
+            }
+
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // Consumir el carácter de nueva línea
+
+            // Enviar la opción al servidor
+            if (send(client_socket, &choice, sizeof(choice), 0) < 0) {
+                std::cerr << "Error al enviar la opción al servidor" << std::endl;
                 break;
-            case 2:
-                // Llamar a la función de autenticación de usuario
-                if (logUser(client_socket) == 0) {
-                    // Si la autenticación es exitosa, permitir enviar suministros
-                    send_supplies(client_socket);
+            }
+
+            switch (choice) {
+                case 1:
+                    // Llamar a la función para recibir el mensaje del servidor
+                    receive_message(client_socket);
                     std::cout << "\n========================== Refuge Server ==========================" << std::endl;
                     std::cout << menu_str;
                     std::cout << "===================================================================" << std::endl;
-                    
-                    return; // Salir del menú si la autenticación es exitosa
-                } 
-                else { 
+                    break;
+                case 2:
+                    // Llamar a la función de autenticación de usuario
+                    if (logUser(client_socket) == 0) {
+                        // Si la autenticación es exitosa, permitir enviar suministros
+                        send_supplies(client_socket);
+                        std::cout << "\n========================== Refuge Server ==========================" << std::endl;
+                        std::cout << menu_str;
+                        std::cout << "===================================================================" << std::endl;
+                        break;
+                    } else {
+                        std::cout << "\n========================== Refuge Server ==========================" << std::endl;
+                        std::cout << "Authentication failed. Please run the program again." << std::endl;
+                        std::cout << "===================================================================" << std::endl;
+                        std::exit(EXIT_SUCCESS);
+                    }
 
-                   std::cout << "\n========================== Refuge Server ==========================" << std::endl;
-                    std::cout << "Authentication failed. Please run the program again." << std::endl;
-                    std::cout << "===================================================================" << std::endl;
+                case 3:
+                    std::cout << "Closing TCP connection as requested by user" << std::endl;
+                    close(client_socket);
                     std::exit(EXIT_SUCCESS);
-                   
-                 }
-
-
-            case 3:
-                std::cout << "Closing TCP connection as requested by user" << std::endl;
-                close(client_socket);
-                std::exit(EXIT_SUCCESS);
-            
-            default:
-                std::cout << "Invalid choice" << std::endl;
-                break;
+                
+                default:
+                    std::cout << "Invalid choice" << std::endl;
+                    break;
+            }
         }
     }
 }
+
+
+
 
 int main() {
     // Crear socket
@@ -204,13 +310,19 @@ int main() {
    // Recibir el menú inicial del servidor
    std::string menu_str = receive_message(client_socket);
 
-    while (true) {
-        menu(client_socket, menu_str);
-        //receive_message(client_socket);
-        // Mostrar el menú nuevamente después de salir de la función menu
-        //std::cout << menu_str;
+   
 
-    }
+    // Ejecutar el menú en el hilo principal
+    menu(client_socket, menu_str);
+
+    // Unir el hilo del servidor antes de salir
+
+    // while (true) {
+    //     menu(client_socket, menu_str);
+    //     //receive_message(client_socket);
+    //     // Mostrar el menú nuevamente después de salir de la función menu
+    //     //std::cout << menu_str;
+    // }
 
     // Cerrar el socket antes de salir
     close(client_socket);
