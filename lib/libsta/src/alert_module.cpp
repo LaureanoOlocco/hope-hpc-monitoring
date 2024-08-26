@@ -107,7 +107,7 @@ void EmergencyModule(emergency_data& data, std::mutex& mtx, std::condition_varia
     // Inicializa el generador de números aleatorios
     std::random_device rd;
     std::mt19937 gen(rd());
-    std::uniform_int_distribution<> dis(15, 16); // Distribución para el rango de tiempo
+    std::uniform_int_distribution<> dis(25, 35); // Distribución para el rango de tiempo
 
     while (true) {
         int sleepTime = dis(gen); // Genera un tiempo de espera aleatorio entre 45 y 120 segundos

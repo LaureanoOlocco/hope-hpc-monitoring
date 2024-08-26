@@ -24,10 +24,20 @@ include_directories(include)
 
 include(FetchContent)
 
+
 set(GTEST_GIT_URL "https://github.com/google/googletest.git")
 set(ROCKSDB_GIT_URL "https://github.com/facebook/rocksdb.git")
 set(NLOHMANN_JSON_GIT_URL "https://github.com/nlohmann/json.git")
 set(CPP_HTTPLIB_GIT_URL "https://github.com/yhirose/cpp-httplib.git")
+
+set(BCRYPT_GIT_URL "https://github.com/rg3/libbcrypt.git")  # URL del repositorio de bcrypt
+
+# Declarar bcrypt desde un repositorio
+FetchContent_Declare(
+  bcrypt
+  GIT_REPOSITORY ${BCRYPT_GIT_URL}
+  GIT_TAG master  # o un tag específico, si existe
+)
 
 FetchContent_Declare(
   googletest
@@ -58,6 +68,8 @@ FetchContent_MakeAvailable(rocksdb)
 FetchContent_MakeAvailable(nlohmann_json)
 FetchContent_MakeAvailable(cpp_httplib)
 
+FetchContent_MakeAvailable(bcrypt)  # Hacer disponible bcrypt
+
 file(GLOB_RECURSE SOURCES "src/server.cpp")
 file(GLOB CLIENT_SOURCES "src/client.cpp")
 file(GLOB DBM_SOURCES "src/db_manager.cpp")
@@ -70,6 +82,7 @@ add_subdirectory(lib/libsta)
 add_subdirectory(lib/libdyn)
 add_subdirectory(lib/cppSocket)
 
+target_include_directories(${PROJECT_NAME} PUBLIC ${bcrypt_SOURCE_DIR}/include)  # Incluir bcrypt
 target_include_directories(${PROJECT_NAME} PUBLIC ${rocksdb_SOURCE_DIR}/include)
 target_include_directories(${PROJECT_NAME} PUBLIC ${cpp_httplib_SOURCE_DIR}/include)
 target_include_directories(${PROJECT_NAME} PUBLIC lib/libsta/include)
@@ -80,15 +93,19 @@ target_include_directories(client PUBLIC ${rocksdb_SOURCE_DIR}/include)
 target_include_directories(client PUBLIC lib/libsta/include)
 target_include_directories(client PUBLIC lib/libdyn/include)
 
+target_include_directories(db_manager PUBLIC ${rocksdb_SOURCE_DIR}/include)
+target_include_directories(db_manager PUBLIC ${bcrypt_SOURCE_DIR}/include)  # Incluir bcrypt para db_manager
+
+target_link_libraries(db_manager PRIVATE rocksdb bcrypt)
+
 target_link_libraries(client PRIVATE rocksdb)
-target_link_libraries(db_manager PRIVATE rocksdb)
 target_link_libraries(client PRIVATE nlohmann_json)
 
 target_link_libraries(${PROJECT_NAME} PUBLIC StatiCLib DynamiCLib SocketWrapper)
 target_link_libraries(${PROJECT_NAME} PRIVATE rocksdb)
 target_link_libraries(${PROJECT_NAME} PRIVATE nlohmann_json)
 target_link_libraries(${PROJECT_NAME} PRIVATE httplib gflags)
-
+target_link_libraries(${PROJECT_NAME} PRIVATE bcrypt)  # Enlazar bcrypt
 
 # OpenMP
 find_package(OpenMP)

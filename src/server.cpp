@@ -233,7 +233,7 @@ void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Stat
         }
     }
 
-    exit(EXIT_FAILURE);
+    //exit(EXIT_FAILURE);
 }
 
 void processServer(int server_socket, AddressFamily address_family, rocksdb::DB* db, rocksdb::Status status) {

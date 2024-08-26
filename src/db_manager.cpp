@@ -2,6 +2,7 @@
 #include <rocksdb/options.h>
 #include <iostream>
 #include <string>
+#include <bcrypt/BCrypt.hpp>
 #include <functional> // Para std::hash
 
 // Definir la ruta de la base de datos y el prefijo para usuarios
@@ -33,8 +34,18 @@ void print_menu() {
 }
 
 // Función para hashear la contraseña usando std::hash
-std::size_t hash_password(const std::string& password) {
-    return std::hash<std::string>{}(password);
+// std::size_t hash_password(const std::string& password) {
+//     return std::hash<std::string>{}(password);
+// }
+
+// Función para hashear la contraseña usando bcrypt
+std::string hash_password(const std::string& password) {
+    return BCrypt::generateHash(password);
+}
+
+// Función para verificar la contraseña usando bcrypt
+bool verify_password(const std::string& password, const std::string& hashed_password) {
+    return BCrypt::validatePassword(password, hashed_password);
 }
 
 // Función para agregar un usuario

@@ -7,6 +7,7 @@
 #include <netinet/in.h>
 #include <cstdlib>
 #include <unistd.h>
+#include <fcntl.h>
 #include <stdexcept>
 #include <thread>
 #include <termios.h>

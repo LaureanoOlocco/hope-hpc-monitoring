@@ -2,7 +2,7 @@
 
 
 void handle_server_messages(int client_socket) {
-    char input[1024];
+    char input[MAX];
     while (true) {
         ssize_t n = recv(client_socket, input, sizeof(input) - 1, MSG_DONTWAIT);
 
@@ -23,7 +23,7 @@ void handle_server_messages(int client_socket) {
 }
 
 std::string receive_message(int client_socket) {
-    char buffer[1024] = {0};
+    char buffer[MAX] = {0};
     ssize_t valread = recv(client_socket, buffer, sizeof(buffer) - 1, 0);
     
     // Verifica si la recepción fue exitosa
@@ -293,6 +293,8 @@ int main() {
         std::cerr << "Error al crear el socket\n";
         return 1;
     }
+
+    //fcntl(STDIN_FILENO, F_SETFL, O_NONBLOCK);
 
     // Configurar la dirección del servidor
     struct sockaddr_in server_addr;
