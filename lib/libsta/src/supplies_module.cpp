@@ -105,7 +105,7 @@ void modify_alerts(rocksdb::DB* db, const std::string& entry) {
 }
 
 void modify_emergencies(rocksdb::DB* db, const std::string& timestamp, const std::string& emergencyMessage) {
-    std::cout << "Updating emergencies..." << std::endl;
+    std::cout << "[*] Updating emergency" << std::endl;
 
     // Obtener el estado actual de la base de datos
     std::string value;
