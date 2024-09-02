@@ -46,7 +46,10 @@ void log_events(const struct sockaddr_storage& clientAddr, const std::string& ev
 }
 
 void log_alert(const std::string& entry) {
+<<<<<<< HEAD
     
+=======
+>>>>>>> e5714c9eee83cc83fcf9e1052e76373c66c4573e
     std::lock_guard<std::mutex> lock(log_mutex);  // Bloquear el mutex
 
     std::ofstream logfile("refuge.log", std::ios_base::app);
