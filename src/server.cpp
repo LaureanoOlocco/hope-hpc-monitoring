@@ -211,6 +211,8 @@ void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Stat
         return;
     }
 
+    log_emergency();
+
     // Llamar a modify_emergencies pasando el timestamp y el mensaje de emergencia
     modify_emergencies(db, data.timestamp, data.message);
 
@@ -229,7 +231,7 @@ void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Stat
     for (int client_socket : clients_socket) {
         close(client_socket);
     }
-    
+
     clients_socket.clear();  // Limpiar el vector de sockets
    
 
@@ -274,6 +276,13 @@ void add_client_socket(int socket) {
 
 void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
     
+
+    struct sockaddr_storage client_addr;
+    socklen_t addr_len = sizeof(client_addr);
+    getpeername(client_socket, (struct sockaddr*)&client_addr, &addr_len);  
+
+    log_events(client_addr, "Connection from new client ");
+
     ClientGuard guard(client_socket);  // RAII para manejar recursos
 
     add_client_socket(client_socket);
@@ -444,6 +453,7 @@ int main() {
             emergency_ready = false; // Preparar para nuevas emergencias
         } else if (data_ready) {
             // Procesar la alerta
+            log_alert(shared_infected_data.entry);
             handle_invasion(shared_infected_data, db, status);
             data_ready = false; // Preparar para nuevas alertas
         }

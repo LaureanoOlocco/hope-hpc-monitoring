@@ -101,27 +101,27 @@ void AlertModule(infected_data& infected, std::mutex& mtx, std::condition_variab
     archivo.close();
     alertaArchivo.close();
 }
-void EmergencyModule(emergency_data& data, std::mutex& mtx, std::condition_variable& cv, bool& emergency_ready) {
-    std::string emergency_message = "Server failure/Server shutdown";
+// void EmergencyModule(emergency_data& data, std::mutex& mtx, std::condition_variable& cv, bool& emergency_ready) {
+//     std::string emergency_message = "Server failure/Server shutdown";
 
-    // Inicializa el generador de números aleatorios
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_int_distribution<> dis(25, 35); // Distribución para el rango de tiempo
+//     // Inicializa el generador de números aleatorios
+//     std::random_device rd;
+//     std::mt19937 gen(rd());
+//     std::uniform_int_distribution<> dis(25, 35); // Distribución para el rango de tiempo
 
-    while (true) {
-        int sleepTime = dis(gen); // Genera un tiempo de espera aleatorio entre 45 y 120 segundos
-        std::this_thread::sleep_for(std::chrono::seconds(sleepTime));
+//     while (true) {
+//         int sleepTime = dis(gen); // Genera un tiempo de espera aleatorio entre 45 y 120 segundos
+//         std::this_thread::sleep_for(std::chrono::seconds(sleepTime));
 
-        // Obtener el timestamp actual y establecer el mensaje de emergencia
-        {
-            std::lock_guard<std::mutex> lock(mtx);
-            data.timestamp = getTimestamp();
-            data.message = emergency_message;
-            emergency_ready = true; // Indica que hay una emergencia lista
-        }
+//         // Obtener el timestamp actual y establecer el mensaje de emergencia
+//         {
+//             std::lock_guard<std::mutex> lock(mtx);
+//             data.timestamp = getTimestamp();
+//             data.message = emergency_message;
+//             emergency_ready = true; // Indica que hay una emergencia lista
+//         }
 
-        cv.notify_one(); // Notifica al hilo principal
-    }
-}
+//         cv.notify_one(); // Notifica al hilo principal
+//     }
+// }
 

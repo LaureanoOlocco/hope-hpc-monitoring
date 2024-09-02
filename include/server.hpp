@@ -11,7 +11,7 @@
 #define SERVER_HPP
 #include "cppSocket.hpp"
 #include "alert_module.hpp"
-//#include "emergency_module.hpp"
+#include "emergency_module.hpp"
 #include "supplies_module.hpp"
 #include <sys/ipc.h>
 #include <sys/stat.h>
