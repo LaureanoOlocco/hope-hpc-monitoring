@@ -11,7 +11,7 @@
 #define SERVER_HPP
 #include "cppSocket.hpp"
 #include "alert_module.hpp"
-//#include "emergency_module.hpp"
+#include "emergency_module.hpp"
 #include "supplies_module.hpp"
 #include <sys/ipc.h>
 #include <sys/stat.h>
@@ -34,6 +34,8 @@
 #include <csignal>
 #include <httplib.h>
 #include <atomic>
+#include <bcrypt.h>
+
 // #include "rocksDbWrapper.hpp"
 #define DB_PATH "../tmp/refuge_db"
 #define USER_PREFIX "user_"
@@ -48,6 +50,8 @@ constexpr int PORTB = 9090;
 std::vector<int> client_sockets;
 std::mutex sockets_mutex;
 std::unordered_map<std::string, std::string> session_tokens;
+
+void stop_server();
 
 /**
  * @brief Genera un token de sesión aleatorio.
@@ -81,17 +85,6 @@ void store_session_token(const std::string& username, const std::string& token);
  * @return bool `true` si el token es válido, `false` en caso contrario.
  */
 bool validate_session_token(const std::string& token);
-
-/**
- * @brief Calcula el valor hash de una contraseña.
- * 
- * Esta función genera un valor hash para una contraseña utilizando la función de hash estándar de C++.
- * El valor hash es utilizado para comparar contraseñas almacenadas y proporcionadas.
- * 
- * @param password Contraseña para hashear.
- * @return std::size_t Valor hash de la contraseña.
- */
-std::size_t hash_password(const std::string& password);
 
 /**
  * @brief Verifica las credenciales de un usuario.
@@ -162,8 +155,9 @@ void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status);
  * @param server_socket El socket del servidor para aceptar conexiones.
  * @param address_family La familia de direcciones del servidor (IPv4 o IPv6).
  */
-//void processServer(int server_socket, AddressFamily address_family);
+//void processServer(std::unique_ptr<IConnection>& connection, AddressFamily address_family, rocksdb::DB* db, rocksdb::Status status);
 void processServer(int server_socket, AddressFamily address_family, rocksdb::DB* db, rocksdb::Status status);
+
 /**
  * @brief Procesa alertas.
  * 
@@ -217,8 +211,8 @@ void handle_invasion(const infected_data& data, rocksdb::DB* db, rocksdb::Status
  * @param db Puntero a la base de datos RocksDB.
  * @param status Estado de la base de datos.
  */
-void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status, std::vector<int>& clients_socket) ;
-
+//void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status, std::vector<int>& clients_socket) ;
+void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status, std::vector<int>& clients_socket, int server_socket);
 /**
  * @brief Autentica al cliente basado en el nombre de usuario y la contraseña recibidos.
  * 

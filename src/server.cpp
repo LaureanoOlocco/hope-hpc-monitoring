@@ -1,5 +1,6 @@
 #include "server.hpp"
 
+
 std::string generate_session_token() {
     std::stringstream ss;
     std::random_device rd;
@@ -26,10 +27,6 @@ bool validate_session_token(const std::string& token) {
     }
 }
 
-std::size_t hash_password(const std::string& password) {
-    return std::hash<std::string>{}(password);
-}
-
 bool check_credentials(rocksdb::DB* db, const std::string& username, const std::string& password) {
     // Crear la clave de usuario en la base de datos
     std::string key = USER_PREFIX_STR + username;
@@ -44,9 +41,14 @@ bool check_credentials(rocksdb::DB* db, const std::string& username, const std::
         return false;
     }
 
-    // Comparar la contraseña proporcionada con la almacenada en la base de datos
-    std::size_t hashed_password = hash_password(password);
-    return std::to_string(hashed_password) == stored_hashed_password;
+    // Comparar la contraseña proporcionada con la almacenada en la base de datos usando bcrypt_checkpw
+    int result = bcrypt_checkpw(password.c_str(), stored_hashed_password.c_str());
+    if (result == -1) {
+        std::cerr << "Error checking password" << std::endl;
+        return false;
+    }
+    
+    return result == 0;
 }
 
 std::string read_html_file(const std::string& filename) {
@@ -62,6 +64,8 @@ std::string read_html_file(const std::string& filename) {
 void processAlerts(infected_data* shared_infected_data, std::mutex* mtx, std::condition_variable* cv, bool* data_ready) {
     // Imprimir el ID del thread y un mensaje indicando que se están procesando alertas
     
+    std::this_thread::sleep_for(std::chrono::seconds(3));
+
     std::cout<< std::endl << "[*] Procesando Alertas" ;
     std::cout.flush();
     
@@ -72,6 +76,8 @@ void processAlerts(infected_data* shared_infected_data, std::mutex* mtx, std::co
 void processEmergencies(emergency_data* shared_emergency_data, std::mutex* mtx, std::condition_variable* cv, bool* emergency_ready) {
     // Imprimir el ID del thread y un mensaje indicando que se están procesando emergencias
 
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+
     std::cout<< std::endl << "[*] Procesando Emergencias";
     std::cout.flush();
     
@@ -80,6 +86,8 @@ void processEmergencies(emergency_data* shared_emergency_data, std::mutex* mtx, 
 }
 
 void processHTTPServer(rocksdb::DB* db, rocksdb::Status status){
+
+    std::this_thread::sleep_for(std::chrono::seconds(2));
 
     std::cout<< std::endl << "[*] Procesando Server HTTP" ;
     std::cout.flush();
@@ -202,12 +210,14 @@ void handle_invasion(const infected_data& data, rocksdb::DB* db, rocksdb::Status
 
 }
 
-void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status, std::vector<int>& clients_socket) {
+void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status, std::vector<int>& clients_socket, int server_socket) {
     // Comprobar el estado de la base de datos antes de realizar operaciones
     if (!status.ok()) {
         std::cerr << "Database status error: " << status.ToString() << std::endl;
         return;
     }
+
+    log_emergency();
 
     // Llamar a modify_emergencies pasando el timestamp y el mensaje de emergencia
     modify_emergencies(db, data.timestamp, data.message);
@@ -216,30 +226,32 @@ void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Stat
     // std::cerr << "EMERGENCY ALERT: " << data.timestamp << " and message: " << data.message << std::endl;
     std::string emergency_message = "EMERGENCY ALERT: " + data.message + " at " + data.timestamp;
 
-    for (auto it = clients_socket.begin(); it != clients_socket.end(); ) {
-
-        int client_socket = *it;
-        
+    // Intentar enviar el mensaje a todos los sockets de los clientes
+    for (int client_socket : clients_socket) {
         if (send(client_socket, emergency_message.c_str(), emergency_message.size(), 0) == -1) {
-
             std::cerr << "Error sending emergency message to client socket " << client_socket << std::endl;
-            // Cerrar el socket y eliminarlo del vector si hay un error
-            close(client_socket);
-            it = clients_socket.erase(it);  // Elimina el socket del vector
-        } 
-        else {
-
-            ++it;  // Avanzar al siguiente socket solo si el envío fue exitoso
         }
     }
 
-    //exit(EXIT_FAILURE);
+    // Cerrar todos los sockets de los clientes
+    for (int client_socket : clients_socket) {
+        close(client_socket);
+    }
+
+    clients_socket.clear();  // Limpiar el vector de sockets
+   
+
+    // Cerrar el socket del servidor
+    close(server_socket);
+
+    return ;
+
 }
 
 void processServer(int server_socket, AddressFamily address_family, rocksdb::DB* db, rocksdb::Status status) {
     std::cout << "[*] Processing Server (";
     if (address_family == AddressFamily::IPV4) {
-        std::cout << "IPv4)" << std::endl;
+        std::cout << "IPv4)";
     } else {
         std::cout << "IPv6)" << std::endl;
     }
@@ -254,7 +266,7 @@ void processServer(int server_socket, AddressFamily address_family, rocksdb::DB*
             continue;
         }
 
-        std::cout << "Client connected." << std::endl;
+        std::cout << "[*] Client accepted." << std::endl;
         std::cout.flush();
 
         // Crear un nuevo hilo para manejar la conexión del cliente
@@ -270,6 +282,13 @@ void add_client_socket(int socket) {
 
 void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
     
+
+    struct sockaddr_storage client_addr;
+    socklen_t addr_len = sizeof(client_addr);
+    getpeername(client_socket, (struct sockaddr*)&client_addr, &addr_len);  
+
+    log_events(client_addr, "Connection from new client ");
+
     ClientGuard guard(client_socket);  // RAII para manejar recursos
 
     add_client_socket(client_socket);
@@ -285,8 +304,14 @@ void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
         std::cerr << "Error sending menu to client" << std::endl;
         return; // La limpieza se maneja automáticamente
     }
+    
+    fd_set read_fds;
+    FD_ZERO(&read_fds);
+    FD_SET(client_socket, &read_fds);
+
 
     while (true) {
+
         ssize_t bytes_received = recv(client_socket, &choice, sizeof(choice), 0);
         if (bytes_received <= 0) {
             std::cerr << "[*] Error receiving choice or client disconnected" << std::endl;
@@ -295,6 +320,7 @@ void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
 
         switch (choice) {
             case 1: {
+                log_events(client_addr, "Request of state from client");
                 std::string summary = show_state_summary(db, status);
                 if (send(client_socket, summary.c_str(), summary.size(), 0) < 0) {
                     std::cerr << "Error sending summary to client" << std::endl;
@@ -304,14 +330,17 @@ void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
             }
             case 2: {
                 if (authenticate_client(client_socket, db) != 0) {
+                    log_events(client_addr, "Update of supplies from client ( Denied ) - ");
                     std::cerr << "Client authentication failed" << std::endl;
                     return;  // La limpieza se maneja automáticamente
                 } else {
+                    log_events(client_addr, "Update of supplies from client ( Authorized ) - ");
                     update_supplies(client_socket, db, status);
                 }
                 break;
             }
             case 3: {
+                log_events(client_addr, "Connection close from client ( Authorized )");
                 std::cout << "Client requested to close connection" << std::endl;
                 return;  // La limpieza se maneja automáticamente
             }
@@ -320,8 +349,6 @@ void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
                 break;
         }
     }
-
-    // No es necesario tener un bloque específico para la limpieza manual
 }
 
 int authenticate_client(int client_socket, rocksdb::DB* db) {
@@ -406,7 +433,7 @@ int main() {
     std::thread httpsFunctionsThread(processHTTPServer, db, status);
     httpsFunctionsThread.detach();
 
-    // Iniciar el hilo para procesar alertas
+    // Iniciar el hilo para generar alertas
     std::thread alertModuleThread(processAlerts, &shared_infected_data, &mtx, &cv, &data_ready);
     alertModuleThread.detach(); // Hilo en segundo plano
 
@@ -416,11 +443,10 @@ int main() {
 
 
     std::thread serverThreadIPv4(processServer, ipv4Connection.getSocket(), AddressFamily::IPV4, db, status);
+    //std::thread serverThreadIPv4(processServer, std::ref(ipv4Connection), AddressFamily::IPV4, db, status);
     serverThreadIPv4.detach();
     
-    // std::thread serverThreadIPv4(processServer, ipv4Connection.getSocket(), AddressFamily::IPV4);
     // //std::thread serverThreadIPv6(processServer, ipv6Connection.getSocket(), AddressFamily::IPV6);
-    // serverThreadIPv4.detach();
     // //serverThreadIPv6.detach();
     
 
@@ -431,24 +457,16 @@ int main() {
 
         if (emergency_ready) {
             // Procesar la emergencia
-            handle_emergency(shared_emergency_data, db, status, client_sockets);
+            handle_emergency(shared_emergency_data, db, status, client_sockets, ipv4Connection.getSocket());
             emergency_ready = false; // Preparar para nuevas emergencias
         } else if (data_ready) {
             // Procesar la alerta
+            log_alert(shared_infected_data.entry);
             handle_invasion(shared_infected_data, db, status);
             data_ready = false; // Preparar para nuevas alertas
         }
 
-        // Mostrar el resumen del estado
-        // std::string state_summary = show_state_summary(db, status);
-        // if (!state_summary.empty()) {
-        //     std::cout << "State Summary:\n" << state_summary << std::endl;
-        // } else {
-        //     std::cerr << "Failed to retrieve state summary." << std::endl;
-        // }
     }
-
-  
 
     // Cerrar la base de datos al finalizar
     delete db;

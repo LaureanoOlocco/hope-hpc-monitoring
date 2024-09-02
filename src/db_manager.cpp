@@ -2,12 +2,15 @@
 #include <rocksdb/options.h>
 #include <iostream>
 #include <string>
-#include <bcrypt/BCrypt.hpp>
+#include <bcrypt.h>
 #include <functional> // Para std::hash
 
 // Definir la ruta de la base de datos y el prefijo para usuarios
 #define DB_PATH "../tmp/refuge_db"
 #define USER_PREFIX "user_"
+
+
+//const char* SALT = "$2a$12$C6UzMDM.H6dfI/f/IK.Evu";  // Salt estática predefinida
 
 // Convertir USER_PREFIX a std::string
 const std::string USER_PREFIX_STR(USER_PREFIX);
@@ -33,26 +36,35 @@ void print_menu() {
     std::cout << "Enter your choice: ";
 }
 
-// Función para hashear la contraseña usando std::hash
-// std::size_t hash_password(const std::string& password) {
-//     return std::hash<std::string>{}(password);
-// }
-
-// Función para hashear la contraseña usando bcrypt
 std::string hash_password(const std::string& password) {
-    return BCrypt::generateHash(password);
+    char salt[BCRYPT_HASHSIZE];
+    char hash[BCRYPT_HASHSIZE];
+    
+    // Generar el salt
+    if (bcrypt_gensalt(12, salt) != 0) {
+        std::cerr << "Error generating salt" << std::endl;
+        return "";
+    }
+
+    // Hashear la contraseña
+    if (bcrypt_hashpw(password.c_str(), salt, hash) != 0) {
+        std::cerr << "Error hashing password" << std::endl;
+        return "";
+    }
+
+    return std::string(hash);
 }
 
-// Función para verificar la contraseña usando bcrypt
-bool verify_password(const std::string& password, const std::string& hashed_password) {
-    return BCrypt::validatePassword(password, hashed_password);
+bool check_password(const std::string& password, const std::string& stored_hash) {
+    return bcrypt_checkpw(password.c_str(), stored_hash.c_str()) == 0;
 }
 
 // Función para agregar un usuario
+
 void add_user(rocksdb::DB* db, const std::string& username, const std::string& password) {
-    std::size_t hashed_password = hash_password(password);
+    std::string hashed_password = hash_password(password); // Change type to std::string
     std::string key = USER_PREFIX_STR + username;
-    rocksdb::Status s = db->Put(rocksdb::WriteOptions(), key, std::to_string(hashed_password));
+    rocksdb::Status s = db->Put(rocksdb::WriteOptions(), key, hashed_password); // Store as string
     if (s.ok()) {
         std::cout << "User " << username << " added successfully." << std::endl;
     } else {
@@ -86,10 +98,11 @@ void list_users(rocksdb::DB* db) {
 }
 
 // Función para actualizar la contraseña de un usuario
+
 void update_password(rocksdb::DB* db, const std::string& username, const std::string& new_password) {
-    std::size_t hashed_password = hash_password(new_password);
+    std::string hashed_password = hash_password(new_password); // Change type to std::string
     std::string key = USER_PREFIX_STR + username;
-    rocksdb::Status s = db->Put(rocksdb::WriteOptions(), key, std::to_string(hashed_password));
+    rocksdb::Status s = db->Put(rocksdb::WriteOptions(), key, hashed_password); // Store as string
     if (s.ok()) {
         std::cout << "Password for user " << username << " updated successfully." << std::endl;
     } else {
