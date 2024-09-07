@@ -310,12 +310,6 @@ void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
     FD_SET(client_socket, &read_fds);
 
 
-    
-    fd_set read_fds;
-    FD_ZERO(&read_fds);
-    FD_SET(client_socket, &read_fds);
-
-
     while (true) {
 
         ssize_t bytes_received = recv(client_socket, &choice, sizeof(choice), 0);

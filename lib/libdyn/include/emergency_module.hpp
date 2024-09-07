@@ -53,7 +53,6 @@ void get_ip(const struct sockaddr_storage& clientAddr, char* ipstr);
  */
 void log_events(const struct sockaddr_storage& clientAddr, const std::string& eventType);
 
-<<<<<<< HEAD
 
 /**
  * @brief Logs an alert related to a possible infection.
@@ -79,10 +78,6 @@ void log_alert(const std::string& entry);
  *
  * @note This function uses a mutex to ensure thread-safe access to the log file.
  */
-=======
-void log_alert(const std::string& entry);
-
->>>>>>> e5714c9eee83cc83fcf9e1052e76373c66c4573e
 void log_emergency();
 
 /**
