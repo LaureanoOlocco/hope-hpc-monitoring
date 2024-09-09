@@ -387,7 +387,75 @@ int authenticate_client(int client_socket, rocksdb::DB* db) {
     }
 }
 
+void image_processing() {
+    const std::string separator = std::string(78, '=');
+    
+    std::cout << "\n" << separator << std::endl;
+    std::cout << "======================== Canny edge detection started ========================" << std::endl;
+    std::cout << separator << std::endl;
+
+    // Processing first image (commented out for now)
+    std::cout << "=========================== Processing first image ============================" << std::endl;
+    std::cout << separator << std::endl;
+    // EdgeDetection edgeDetection(40.0, 80.0, 1.0);
+    // edgeDetection.cannyEdgeDetection(IMAGE2_PATH, "output.jpg");
+    // compressImage(IMAGE2_OUT, COMPRESSED2);
+
+    // Processing second image
+    std::cout << "========================== Processing second image ============================" << std::endl;
+    std::cout << separator << std::endl;
+    
+    EdgeDetection edgeDetection2(40.0, 80.0, 1.0);
+    edgeDetection2.cannyEdgeDetection(IMAGE1_PATH, IMAGE1_OUT);
+    compressImage(IMAGE1_OUT, COMPRESSED1);
+    
+    std::cout << separator << std::endl;
+    std::cout << "========================= Canny edge detection ended =========================" << std::endl;
+    std::cout << separator << "\n" << std::endl;
+}
+
+void compressImage(const std::string& image_path, const std::string& output_path){
+    std::cout << "-- COMPRESSING IMAGE..." << std::endl;
+
+    // Abrir archivo de salida gz con un std::unique_ptr para gestionar el cierre automático.
+    std::unique_ptr<gzFile_s, decltype(&gzclose)> zipFile(gzopen(output_path.c_str(), "wb"), gzclose);
+    if (!zipFile)
+    {
+        std::cerr << "Error opening compressed file: " << output_path << std::endl;
+        return;
+    }
+
+    // Abrir archivo de entrada usando ifstream.
+    std::ifstream file(image_path, std::ios::binary);
+    if (!file)
+    {
+        std::cerr << "Error opening image file: " << image_path << std::endl;
+        return;
+    }
+
+    // Utilizar un búfer dinámico (std::vector) para almacenar los datos leídos.
+    std::vector<char> buffer(1024);
+    while (file.read(buffer.data(), buffer.size()) || file.gcount() > 0)
+    {
+        // Escribir los datos comprimidos en el archivo gz.
+        int bytesWritten = gzwrite(zipFile.get(), buffer.data(), static_cast<unsigned>(file.gcount()));
+        if (bytesWritten == 0)
+        {
+            std::cerr << "Error writing to compressed file: " << output_path << std::endl;
+            return;
+        }
+    }
+
+    std::cout << "Image compressed successfully to: " << output_path << std::endl;
+}
+
 int main() {
+
+    ///======================================================
+    // Image processing
+     image_processing();
+    //======================================================
+
 
     // Inicializar recursos compartidos
     emergency_data shared_emergency_data;

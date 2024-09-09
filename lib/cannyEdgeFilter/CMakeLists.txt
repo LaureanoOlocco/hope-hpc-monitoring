@@ -76,7 +76,7 @@ if(MAKE_EXECUTABLE)
   file(GLOB_RECURSE SOURCES "src/*.cpp")
   add_executable(${PROJECT_NAME} ${SOURCES})
 else()
-  file(GLOB_RECURSE SOURCES "src/[^main]*.cpp")
+  file(GLOB_RECURSE SOURCES "src/*.cpp")
   add_library(${PROJECT_NAME} SHARED ${SOURCES})
 endif()
 

@@ -18,7 +18,7 @@
 #include <iostream>
 #include <omp.h>
 
-#define NUM_THREADS 2
+#define NUM_THREADS  8
 #define NUM_COLLAPSE 2
 
 EdgeDetection::EdgeDetection(float lowThreshold, float highThreshold, float sigma)
@@ -30,6 +30,8 @@ EdgeDetection::EdgeDetection(float lowThreshold, float highThreshold, float sigm
 
 void EdgeDetection::applyGaussianBlur()
 {
+    std::cout << "1/4: Applying Gaussian Blur" << std::endl;
+
     cv::Mat image_tmp(m_originalImage.rows + KERNEL_SIZE - 1,
                       m_originalImage.cols + KERNEL_SIZE - 1,
                       m_originalImage.type());        // Necessary to handle borders
@@ -49,6 +51,7 @@ void EdgeDetection::applyGaussianBlur()
             image_tmp.at<uchar>(row, col) = static_cast<uchar>(border_val);
         }
     }
+
     #pragma omp parallel for collapse(NUM_COLLAPSE) num_threads(NUM_THREADS)
     for (int row = image_tmp.rows - half_kernel_size; row < image_tmp.rows; row++)
     {
@@ -57,6 +60,7 @@ void EdgeDetection::applyGaussianBlur()
             image_tmp.at<uchar>(row, col) = static_cast<uchar>(border_val);
         }
     }
+
     #pragma omp parallel for collapse(NUM_COLLAPSE) num_threads(NUM_THREADS)
     for (int col = 0; col < half_kernel_size; col++)
     {
@@ -65,6 +69,7 @@ void EdgeDetection::applyGaussianBlur()
             image_tmp.at<uchar>(row, col) = static_cast<uchar>(border_val);
         }
     }
+
     #pragma omp parallel for collapse(NUM_COLLAPSE) num_threads(NUM_THREADS)
     for (int col = image_tmp.cols - half_kernel_size; col < image_tmp.cols; col++)
     {
@@ -73,6 +78,7 @@ void EdgeDetection::applyGaussianBlur()
             image_tmp.at<uchar>(row, col) = static_cast<uchar>(border_val);
         }
     }
+
     #pragma omp parallel for collapse(NUM_COLLAPSE) num_threads(NUM_THREADS)
     for (int row = 0; row < m_originalImage.rows; row++)
     {
@@ -96,7 +102,10 @@ void EdgeDetection::applyGaussianBlur()
     kernel /= kaccum; // Normalization
 
     // 3. Apply filter
-    #pragma omp parallel for collapse(NUM_COLLAPSE) num_threads(NUM_THREADS)
+    std::cout << " Parallel for loop" << std::endl;
+    // #pragma omp parallel for
+    #pragma omp parallel for collapse(2) num_threads(NUM_THREADS) 
+    //#pragma omp parallel for collapse(2)
     for (int imrow = half_kernel_size; imrow < image_tmp.rows - half_kernel_size; imrow++)
     {
         for (int imcol = half_kernel_size; imcol < image_tmp.cols - half_kernel_size; imcol++)
@@ -120,6 +129,8 @@ void EdgeDetection::applyGaussianBlur()
 
 void EdgeDetection::sobelOperator()
 {
+    std::cout << "2/4: Sobel operator." << std::endl;
+
     int rows = m_originalImage.rows;
     int cols = m_originalImage.cols;
 
@@ -133,7 +144,11 @@ void EdgeDetection::sobelOperator()
     // Calculate gradients
     cv::Mat gradientX(rows, cols, CV_32F, cv::Scalar(0));
     cv::Mat gradientY(rows, cols, CV_32F, cv::Scalar(0));
-    #pragma omp parallel for collapse(NUM_COLLAPSE) num_threads(NUM_THREADS)
+
+    std::cout << " Parallel for loop" << std::endl;
+    //#pragma omp parallel for
+    #pragma omp parallel for collapse(2) num_threads(NUM_THREADS)
+    // #pragma omp parallel for collapse(2)
     for (int rowIndex = 1; rowIndex < rows - 1; ++rowIndex)
     {
         for (int colIndex = 1; colIndex < cols - 1; ++colIndex)
@@ -187,10 +202,15 @@ void EdgeDetection::sobelOperator()
 
 void EdgeDetection::nonMaximumSuppression()
 {
+    std::cout << "3/4: Non maximum suppression." << std::endl;
+
     int rows = m_magnitude.rows;
     int cols = m_magnitude.cols;
 
-    #pragma omp parallel for collapse(NUM_COLLAPSE) num_threads(NUM_THREADS)
+    std::cout << " Parallel for loop" << std::endl;
+    // #pragma omp parallel for
+    #pragma omp parallel for collapse(NUM_COLLAPSE) num_threads(NUM_THREADS) 
+    //#pragma omp parallel for collapse(2)
     for (int i = 1; i < rows - 1; ++i)
     {
         for (int j = 1; j < cols - 1; ++j)
@@ -278,18 +298,21 @@ void EdgeDetection::checkContours(
     }
 }
 
-void EdgeDetection::applyLinkingAndHysteresis(const std::string& outputImage)
+void EdgeDetection::applyLinkingAndHysteresis()
 {
+    std::cout << "4/4: Applying linking and hysteresis." << std::endl;
     const auto& rows = m_cannyEdges.rows;
     const auto& cols = m_cannyEdges.cols;
-    //static int imageCounter = 0;
 
     // Initialize matrices for strong and weak edges using OpenCV matrices for better performance
     cv::Mat strongEdges = cv::Mat::zeros(rows, cols, CV_32F);
     cv::Mat weakEdges = cv::Mat::zeros(rows, cols, CV_32F);
 
+    std::cout << " Parallel for loop" << std::endl;
+    // #pragma omp parallel for
+    #pragma omp parallel for collapse(NUM_COLLAPSE) num_threads(NUM_THREADS) 
+    //#pragma omp parallel for collapse(2)
     // Identify strong and weak edges
-    #pragma omp parallel for collapse(NUM_COLLAPSE) num_threads(NUM_THREADS)
     for (int row = 0; row < rows; ++row)
     {
         for (int col = 0; col < cols; ++col)
@@ -300,8 +323,8 @@ void EdgeDetection::applyLinkingAndHysteresis(const std::string& outputImage)
         }
     }
 
-    // Update edges matrix based on connected strength
     #pragma omp parallel for collapse(NUM_COLLAPSE) num_threads(NUM_THREADS)
+    // Update edges matrix based on connected strength
     for (int row = 0; row < rows; ++row)
     {
         for (int col = 0; col < cols; ++col)
@@ -314,12 +337,7 @@ void EdgeDetection::applyLinkingAndHysteresis(const std::string& outputImage)
             checkContours(strongEdges, weakEdges, row, col, row, col);
         }
     }
-    //std::string filename = "canny" + std::to_string(imageCounter) + ".png";
-
-    m_imageFileOperations->saveImage(outputImage, m_cannyEdges);
-
-    // Incrementa el contador para la próxima imagen
-    //imageCounter++;
+    m_imageFileOperations->saveImage("canny.png", m_cannyEdges);
 }
 
 void EdgeDetection::cannyEdgeDetection(const std::string& inputImage, const std::string& outputImage)
@@ -335,6 +353,9 @@ void EdgeDetection::cannyEdgeDetection(const std::string& inputImage, const std:
     m_magnitude = cv::Mat(m_originalImage.size(), CV_32F);
     m_direction = cv::Mat(m_originalImage.size(), CV_32F);
 
+    std::cout << "Process started with " << NUM_THREADS << " threads." << std::endl;
+    omp_set_num_threads(NUM_THREADS);
+
     // Apply Gaussian blur
     applyGaussianBlur();
 
@@ -342,5 +363,5 @@ void EdgeDetection::cannyEdgeDetection(const std::string& inputImage, const std:
 
     nonMaximumSuppression();
 
-    applyLinkingAndHysteresis(outputImage);
+    applyLinkingAndHysteresis();
 }

@@ -37,6 +37,9 @@
 # Temporary directory
 /tmp/
 
+#Img to process directory
+satelliteImages/
+
 # External directoy
 /external/
 

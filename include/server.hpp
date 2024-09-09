@@ -35,6 +35,16 @@
 #include <httplib.h>
 #include <atomic>
 #include <bcrypt.h>
+#include <memory>
+
+
+#include <zlib.h>
+#include "cannyEdgeFilter.hpp"
+
+
+#define IMAGE1_PATH      "../satelliteImages/test_img.tif"
+#define IMAGE1_OUT       "../tmp/outImage1.jpg"
+#define COMPRESSED1      "../tmp/compressed.zip"
 
 // #include "rocksDbWrapper.hpp"
 #define DB_PATH "../tmp/refuge_db"
@@ -228,6 +238,10 @@ void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Stat
  * @note La función asume que la función `check_credentials` se encarga de validar las credenciales del usuario. Los mensajes de respuesta son enviados al cliente para confirmar la recepción de los datos y el resultado de la autenticación.
  */
 int authenticate_client(int client_socket, rocksdb::DB* db);
+
+
+void image_processing();
+void compressImage(const std::string& image_path, const std::string& output_path);
 
 /**
  * @class ClientGuard
