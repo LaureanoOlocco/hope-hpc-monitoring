@@ -13,10 +13,20 @@
 #include <termios.h>
 #include <limits>
 #include <poll.h>
+#include <fstream>
+#include <string_view>
+#include <cstring>
+#include <vector>
+#include <zlib.h>
 
 #define MAX 1024
-//#include "cppSocket.hpp"
+
+
 constexpr int PORT = 8080; // Same port as defined in the server
+constexpr size_t BUFFER_SIZE = 4096;
+const std::string COMPRESSED_RECV = "../tmp/receivedClient.zip";
+const std::string RECEIVED_IMAGE =  "../tmp/receivedImage.jpg";
+
 /**
  * @brief Recibe un mensaje del servidor a través del socket.
  * 
@@ -50,6 +60,9 @@ int logUser(int client_socket);
  * @param client_socket El descriptor del socket del cliente.
  */
 void send_supplies(int client_socket);
+
+bool decompress_file(const std::string& input_path_zip, const std::string& output_path_jpg);
+bool receive_compressed_file(int client_socket);
 
 /**
  * @brief Muestra el menú al usuario y maneja sus opciones.

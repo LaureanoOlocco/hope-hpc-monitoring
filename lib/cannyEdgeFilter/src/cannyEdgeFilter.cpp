@@ -298,7 +298,7 @@ void EdgeDetection::checkContours(
     }
 }
 
-void EdgeDetection::applyLinkingAndHysteresis()
+void EdgeDetection::applyLinkingAndHysteresis(const std::string& outputImage)
 {
     std::cout << "4/4: Applying linking and hysteresis." << std::endl;
     const auto& rows = m_cannyEdges.rows;
@@ -337,7 +337,7 @@ void EdgeDetection::applyLinkingAndHysteresis()
             checkContours(strongEdges, weakEdges, row, col, row, col);
         }
     }
-    m_imageFileOperations->saveImage("canny.png", m_cannyEdges);
+    m_imageFileOperations->saveImage(outputImage, m_cannyEdges);
 }
 
 void EdgeDetection::cannyEdgeDetection(const std::string& inputImage, const std::string& outputImage)
@@ -363,5 +363,5 @@ void EdgeDetection::cannyEdgeDetection(const std::string& inputImage, const std:
 
     nonMaximumSuppression();
 
-    applyLinkingAndHysteresis();
+    applyLinkingAndHysteresis(outputImage);
 }

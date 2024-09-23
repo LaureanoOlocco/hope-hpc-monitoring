@@ -135,72 +135,96 @@ void send_supplies(int client_socket) {
     //std::cout << supplies_response << std::endl;
 }
 
-// void menu(int client_socket, const std::string& menu_str) {
+bool receive_compressed_file(int client_socket) {
+    std::ofstream zipFile(COMPRESSED_RECV, std::ios::binary);
+    if (!zipFile.is_open()) {
+        std::cerr << "Error opening zip file for writing" << std::endl;
+        return false;
+    }
 
-//     int choice;
+    std::vector<char> buffer(BUFFER_SIZE);
+    ssize_t bytesRead;
+    size_t totalBytesReceived = 0;
+    const std::string_view eofSignal = "EOF";
 
-//     while (true) {
+    try {
+        while ((bytesRead = recv(client_socket, buffer.data(), buffer.size(), 0)) > 0) {
+            if (bytesRead >= 3 && std::string_view(buffer.data() + bytesRead - 3, 3) == eofSignal) {
+                std::cout << "Received end of file signal" << std::endl;
+                zipFile.write(buffer.data(), bytesRead - 3);
+                totalBytesReceived += (bytesRead - 3);
+                break;
+            }
 
-//         // Solicitar entrada al usuario
-//         std::cout << "Enter your choice: ";
-//         std::cin >> choice;
+            zipFile.write(buffer.data(), bytesRead);
+            if (!zipFile) {
+                throw std::ios_base::failure("Error writing to zip file");
+            }
+            totalBytesReceived += bytesRead;
+        }
 
-//         // Manejar errores de entrada
-//         if (std::cin.fail()) {
-//             std::cerr << "Invalid input. Please enter a valid number." << std::endl;
-//             std::cin.clear(); // Limpiar el flag de error
-//             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // Descartar la entrada inválida
-//             continue;
-//         }
+        if (bytesRead < 0) {
+            std::cerr << "Error in recv" << std::endl;
+            return false;
+        }
 
-//         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // Consumir el carácter de nueva línea
+        std::cout << "Received " << totalBytesReceived << " bytes" << std::endl;
+    }
+    catch (const std::ios_base::failure& e) {
+        std::cerr << "File I/O error: " << e.what() << std::endl;
+        return false;
+    }
 
-//         // Enviar la opción al servidor
-//         if (send(client_socket, &choice, sizeof(choice), 0) < 0) {
-//             std::cerr << "Error al enviar la opción al servidor" << std::endl;
-//             break;
-//         }
+    zipFile.close();
 
-//         switch (choice) {
-//             case 1:
-//                 // Llamar a la función para recibir el mensaje del servidor
-//                 receive_message(client_socket);
-//                 std::cout << "\n========================== Refuge Server ==========================" << std::endl;
-//                 std::cout << menu_str;
-//                 std::cout << "===================================================================" << std::endl;
-//                 break;
-//             case 2:
-//                 // Llamar a la función de autenticación de usuario
-//                 if (logUser(client_socket) == 0) {
-//                     // Si la autenticación es exitosa, permitir enviar suministros
-//                     send_supplies(client_socket);
-//                     std::cout << "\n========================== Refuge Server ==========================" << std::endl;
-//                     std::cout << menu_str;
-//                     std::cout << "===================================================================" << std::endl;
-//                     break;
-//                     //return; // Salir del menú si la autenticación es exitosa
-//                 } 
-//                 else { 
+    // Descomprimir archivo después de recibir
+    return decompress_file(COMPRESSED_RECV, RECEIVED_IMAGE);
+}
 
-//                    std::cout << "\n========================== Refuge Server ==========================" << std::endl;
-//                     std::cout << "Authentication failed. Please run the program again." << std::endl;
-//                     std::cout << "===================================================================" << std::endl;
-//                     std::exit(EXIT_SUCCESS);
-                   
-//                  }
+bool decompress_file(const std::string& input_path_zip, const std::string& output_path_jpg) {
+    gzFile zipFile = gzopen(input_path_zip.c_str(), "rb");
+    if (zipFile == nullptr) {
+        std::cerr << "Error opening zip file for reading: " << input_path_zip << std::endl;
+        return false;
+    }
 
+    std::ofstream jpgFile(output_path_jpg, std::ios::binary);
+    if (!jpgFile.is_open()) {
+        std::cerr << "Error opening jpg file for writing: " << output_path_jpg << std::endl;
+        gzclose(zipFile);
+        return false;
+    }
 
-//             case 3:
-//                 std::cout << "Closing TCP connection as requested by user" << std::endl;
-//                 close(client_socket);
-//                 std::exit(EXIT_SUCCESS);
-            
-//             default:
-//                 std::cout << "Invalid choice" << std::endl;
-//                 break;
-//         }
-//     }
-// }
+    std::vector<char> buffer(BUFFER_SIZE);
+    int bytesRead = 0;
+
+    try {
+        while ((bytesRead = gzread(zipFile, buffer.data(), buffer.size())) > 0) {
+            if (!jpgFile.write(buffer.data(), bytesRead)) {
+                throw std::ios_base::failure("Error writing to jpg file");
+            }
+        }
+
+        if (bytesRead < 0) {
+            std::cerr << "Error reading from zip file" << std::endl;
+            gzclose(zipFile);
+            return false;
+        }
+    }
+    catch (const std::ios_base::failure& e) {
+        std::cerr << "File I/O error: " << e.what() << std::endl;
+        gzclose(zipFile);
+        jpgFile.close();
+        return false;
+    }
+
+    gzclose(zipFile);
+    jpgFile.close();
+
+    std::cout << "Decompressed file to " << output_path_jpg << std::endl;
+
+    return true;
+}
 
 void menu(int client_socket, const std::string& menu_str) {
     int choice;
@@ -271,9 +295,18 @@ void menu(int client_socket, const std::string& menu_str) {
                     }
 
                 case 3:
+
+                    if (receive_compressed_file(client_socket)){
+                        std::cout << "Image received.\n";
+                    }else{
+                        std::cerr << "Error receiving image.\n";
+                    }
+                    
+
+                case 4:
                     std::cout << "Closing TCP connection as requested by user" << std::endl;
                     close(client_socket);
-                    std::exit(EXIT_SUCCESS);
+                    std::exit(EXIT_SUCCESS);    
                 
                 default:
                     std::cout << "Invalid choice" << std::endl;

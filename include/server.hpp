@@ -42,7 +42,8 @@
 #include "cannyEdgeFilter.hpp"
 
 
-#define IMAGE1_PATH      "../satelliteImages/test_img.tif"
+//#define IMAGE1_PATH      "../satelliteImages/test_img.tif"
+#define IMAGE1_PATH      "../satelliteImages/example.tif"
 #define IMAGE1_OUT       "../tmp/outImage1.jpg"
 #define COMPRESSED1      "../tmp/compressed.zip"
 
@@ -242,7 +243,7 @@ int authenticate_client(int client_socket, rocksdb::DB* db);
 
 void image_processing();
 void compressImage(const std::string& image_path, const std::string& output_path);
-
+void handle_images(int client_socket);
 /**
  * @class ClientGuard
  * @brief Clase de utilidad para manejar el cierre de un socket de cliente y la eliminación

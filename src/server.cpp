@@ -282,7 +282,6 @@ void add_client_socket(int socket) {
 
 void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
     
-
     struct sockaddr_storage client_addr;
     socklen_t addr_len = sizeof(client_addr);
     getpeername(client_socket, (struct sockaddr*)&client_addr, &addr_len);  
@@ -296,7 +295,7 @@ void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
 
     char buffer[BUFFER_SIZE];
     int choice;
-    const std::string menu = "\n1. Consultar estado del refugio\n2. Actualizar estado del refugio\n3. Salir\n";
+    const std::string menu = "\n1. Consultar estado del refugio\n2. Actualizar estado del refugio\n3. Obtener imagen satelital\n4. Salir\n";
 
     std::cout << "[*] TCP connection established" << std::endl;
 
@@ -340,6 +339,12 @@ void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
                 break;
             }
             case 3: {
+
+                log_events(client_addr, " Satellite image requested from client: ");
+                handle_images(client_socket);
+                break;  // La limpieza se maneja automáticamente
+            }
+            case 4: {
                 log_events(client_addr, "Connection close from client ( Authorized )");
                 std::cout << "Client requested to close connection" << std::endl;
                 return;  // La limpieza se maneja automáticamente
@@ -349,6 +354,60 @@ void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
                 break;
         }
     }
+}
+
+void handle_images(int client_socket) {
+    const std::string zip_file_path = "../tmp/compressed.zip";
+    std::ifstream zip_file(zip_file_path, std::ios::binary);
+    
+    if (!zip_file) {
+        std::cerr << "Error opening file: " << zip_file_path << std::endl;
+        return;
+    }
+
+    // Obtener el tamaño total del archivo para mostrar el progreso
+    zip_file.seekg(0, std::ios::end);
+    size_t total_file_size = zip_file.tellg();
+    zip_file.seekg(0, std::ios::beg);
+
+    std::vector<char> buffer(MAX_MESSAGE_LENGTH);
+    size_t total_bytes_sent = 0;
+    size_t last_progress = 0;
+    
+    try {
+        while (zip_file.read(buffer.data(), buffer.size()) || zip_file.gcount() > 0) {
+            ssize_t bytes_read = zip_file.gcount();
+            
+            ssize_t bytes_written = send(client_socket, buffer.data(), bytes_read, 0);
+            if (bytes_written < 0) {
+                std::cerr << "ERROR writing to socket" << std::endl;
+                close(client_socket);
+                return;
+            }
+
+            total_bytes_sent += bytes_written;
+
+            // Mostrar progreso cada 10% o cada 1 MB enviado
+            size_t current_progress = (total_bytes_sent * 100) / total_file_size;
+            if (current_progress >= last_progress + 10 || total_bytes_sent - last_progress >= 1024 * 1024) {
+                std::cout << "     Sent " << total_bytes_sent << " bytes (" << current_progress << "%) to client " << client_socket << std::endl;
+                last_progress = current_progress;
+            }
+        }
+
+    } catch (const std::exception& e) {
+        std::cerr << "Exception occurred while sending image: " << e.what() << std::endl;
+    }
+
+    zip_file.close();
+
+    const std::string endOfFileMsg = "EOF";
+    ssize_t n = send(client_socket, endOfFileMsg.c_str(), endOfFileMsg.size(), 0);
+    if (n < 0) {
+        std::cerr << "ERROR writing EOF to socket" << std::endl;
+    }
+
+    return;
 }
 
 int authenticate_client(int client_socket, rocksdb::DB* db) {

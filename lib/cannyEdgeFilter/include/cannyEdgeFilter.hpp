@@ -84,7 +84,7 @@ private:
      * connect weak edges to strong edges to form continuous lines.
      *
      */
-    void applyLinkingAndHysteresis();
+     void applyLinkingAndHysteresis(const std::string& outputImage);
 
     /**
      * @brief Checks the contours of the image.
