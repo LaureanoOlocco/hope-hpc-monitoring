@@ -278,6 +278,7 @@ void menu(int client_socket, const std::string& menu_str) {
                     std::cout << menu_str;
                     std::cout << "===================================================================" << std::endl;
                     break;
+                    
                 case 2:
                     // Llamar a la función de autenticación de usuario
                     if (logUser(client_socket) == 0) {
@@ -298,10 +299,15 @@ void menu(int client_socket, const std::string& menu_str) {
 
                     if (receive_compressed_file(client_socket)){
                         std::cout << "Image received.\n";
-                    }else{
-                        std::cerr << "Error receiving image.\n";
+                        std::cout << "\n========================== Refuge Server ==========================" << std::endl;
+                        std::cout << menu_str;
+                        
                     }
-                    
+                    else{
+                        std::cerr << "Error receiving image.\n";   
+                    }
+
+                    break;
 
                 case 4:
                     std::cout << "Closing TCP connection as requested by user" << std::endl;

@@ -346,7 +346,7 @@ void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status) {
             }
             case 4: {
                 log_events(client_addr, "Connection close from client ( Authorized )");
-                std::cout << "Client requested to close connection" << std::endl;
+                std::cout << "[*] Client requested to close connection" << std::endl;
                 return;  // La limpieza se maneja automáticamente
             }
             default:
@@ -392,8 +392,10 @@ void handle_images(int client_socket) {
             if (current_progress >= last_progress + 10 || total_bytes_sent - last_progress >= 1024 * 1024) {
                 std::cout << "     Sent " << total_bytes_sent << " bytes (" << current_progress << "%) to client " << client_socket << std::endl;
                 last_progress = current_progress;
-            }
+            }    
         }
+
+        std::cout << "[*] Image was sent successfully" << std::endl;
 
     } catch (const std::exception& e) {
         std::cerr << "Exception occurred while sending image: " << e.what() << std::endl;
