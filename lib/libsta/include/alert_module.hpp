@@ -92,5 +92,5 @@ std::string getEntry(const std::string& entrada);
 std::string random_entry_text();
 
 
-
+int random_entry_number();
 #endif // ALERT_MODULE_HPP

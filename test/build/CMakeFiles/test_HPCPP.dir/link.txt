@@ -1,1 +1,0 @@
-/usr/bin/c++ CMakeFiles/test_HPCPP.dir/unit/test_unit.cpp.o -o test_HPCPP   -L/home/aurean/Desktop/SOII-HPP/h-p-cpp-hope-programming-cpp-LaureanoOlocco/test/external/googletest/googletest/src  -Wl,-rpath,/home/aurean/Desktop/SOII-HPP/h-p-cpp-hope-programming-cpp-LaureanoOlocco/test/external/googletest/googletest/src -lgtest -lnlohmann_json::nlohmann_json -lrocksdb

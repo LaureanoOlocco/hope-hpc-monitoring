@@ -2,9 +2,11 @@
 cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 
 # Define the project
-project(HPCPP)  # Cambia 'MyProject' al nombre de tu proyecto
+project(test)  # Cambia 'MyProject' al nombre de tu proyecto
 
 set(CMAKE_CXX_FLAGS_DEBUG "-g --coverage")
+
+find_package(nlohmann_json 3.2.0 REQUIRED)
 
 # Include headers project
 include_directories(${CMAKE_SOURCE_DIR}/../include)
@@ -23,7 +25,7 @@ add_executable(test_${PROJECT_NAME} ${TESTS_FILES} ${SRC_FILES})
 # Link with gtest headers
 target_link_directories(test_${PROJECT_NAME} PUBLIC ${CMAKE_SOURCE_DIR}/external/googletest/googletest/src)
 
-# Link with gtest
+# Link with gtest and other libraries
 target_link_libraries(test_${PROJECT_NAME} gtest nlohmann_json::nlohmann_json rocksdb)
 
 # Include gtest headers

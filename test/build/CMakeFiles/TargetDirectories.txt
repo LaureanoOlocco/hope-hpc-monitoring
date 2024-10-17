@@ -1,3 +1,0 @@
-/home/aurean/Desktop/SOII-HPP/h-p-cpp-hope-programming-cpp-LaureanoOlocco/test/build/CMakeFiles/test_HPCPP.dir
-/home/aurean/Desktop/SOII-HPP/h-p-cpp-hope-programming-cpp-LaureanoOlocco/test/build/CMakeFiles/edit_cache.dir
-/home/aurean/Desktop/SOII-HPP/h-p-cpp-hope-programming-cpp-LaureanoOlocco/test/build/CMakeFiles/rebuild_cache.dir

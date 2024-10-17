@@ -173,17 +173,23 @@ else()
     message(FATAL_ERROR "OpenMP not found")
 endif()
 
+#if (RUN_TESTS EQUAL 1 OR RUN_COVERAGE EQUAL 1)
+#    add_subdirectory(test)
+#
+#    # Link Google Test to the test executable
+#    add_executable(unit_tests ${TEST_SOURCES})
+#    target_link_libraries(unit_tests PUBLIC gtest_main gmock_main)
+#    target_include_directories(unit_tests PUBLIC ${gtest_SOURCE_DIR}/include ${gmock_SOURCE_DIR}/include)
+#
+#    # Add the tests to be run by CTest
+#    include(GoogleTest)
+#    gtest_discover_tests(unit_tests)
+#endif()
+
 if (RUN_TESTS EQUAL 1 OR RUN_COVERAGE EQUAL 1)
-    add_subdirectory(tests)
-
-    # Link Google Test to the test executable
-    add_executable(unit_tests ${TEST_SOURCES})
-    target_link_libraries(unit_tests PUBLIC gtest_main gmock_main)
-    target_include_directories(unit_tests PUBLIC ${gtest_SOURCE_DIR}/include ${gmock_SOURCE_DIR}/include)
-
-    # Add the tests to be run by CTest
-    include(GoogleTest)
-    gtest_discover_tests(unit_tests)
+    add_subdirectory(test)
 endif()
+
+
 
 
