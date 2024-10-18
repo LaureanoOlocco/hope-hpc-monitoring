@@ -4,7 +4,7 @@
  *
  * Este archivo contiene las declaraciones de funciones y estructuras necesarias para
  * configurar y manejar el servidor, incluyendo la gestión de conexiones de clientes,
- * procesamiento de alertas y emergencias, y manejo del servidor HTTP.
+ * procesamiento de alertas y emergencias, manejo del servidor HTTP, y procesamiento de imágenes.
  */
 
 #ifndef SERVER_HPP
@@ -40,26 +40,63 @@
 #include "cannyEdgeFilter.hpp"
 #include <zlib.h>
 
-//#define IMAGE1_PATH      "../satelliteImages/test_img.tif"
+/**
+ * @brief Ruta al archivo de imagen satelital de ejemplo
+ */
 #define IMAGE1_PATH "../satelliteImages/example.tif"
+
+/**
+ * @brief Ruta de salida para la imagen procesada
+ */
 #define IMAGE1_OUT "../tmp/outImage1.jpg"
+
+/**
+ * @brief Ruta al archivo comprimido resultante
+ */
 #define COMPRESSED1 "../tmp/compressed.zip"
 
-// #include "rocksDbWrapper.hpp"
+/**
+ * @brief Ruta base a la base de datos
+ */
 #define DB_PATH "../tmp/refuge_db"
+
+/**
+ * @brief Prefijo para identificadores de usuario
+ */
 #define USER_PREFIX "user_"
 
+/**
+ * @brief Versión string del prefijo de usuario
+ */
 const std::string USER_PREFIX_STR(USER_PREFIX);
 
-// Declaraciones de constantes
+/**
+ * @brief Puerto principal de escucha del servidor
+ */
 constexpr int PORTA = 8080;
+
+/**
+ * @brief Puerto secundario de escucha del servidor
+ */
 constexpr int PORTB = 9090;
 
+/**
+ * @brief Vector que almacena los sockets de clientes conectados
+ */
 std::vector<int> client_sockets;
+
+/**
+ * @brief Mutex para sincronización de acceso a client_sockets
+ */
 std::mutex sockets_mutex;
+
+/**
+ * @brief Mapa que almacena tokens de sesión de usuarios
+ * @details Relaciona identificadores de usuario con sus tokens de sesión
+ */
 std::unordered_map<std::string, std::string> session_tokens;
 
-void stop_server();
+
 
 /**
  * @brief Genera un token de sesión aleatorio.
@@ -121,20 +158,17 @@ enum class AddressFamily
 };
 
 /**
- * @struct infected_data
- * @brief Estructura para almacenar datos de alerta.
- *
- * Contiene información relacionada con alertas, como el tipo de mensaje,
- * el texto del mensaje y el estado de alerta.
- */
-
-/**
  * @brief Imprime los sockets de cliente actuales.
+ *
+ * Esta función muestra en la salida estándar los descriptores de socket de los clientes conectados.
  */
 void print_client_sockets();
 
 /**
  * @brief Agrega un socket de cliente al vector de sockets.
+ *
+ * Esta función agrega el descriptor de socket del cliente al vector `client_sockets`
+ * y sincroniza el acceso con un mutex.
  *
  * @param socket El socket del cliente a agregar.
  */
@@ -143,6 +177,9 @@ void add_client_socket(int socket);
 /**
  * @brief Elimina un socket de cliente del vector de sockets.
  *
+ * Esta función elimina el descriptor de socket del cliente del vector `client_sockets`
+ * y sincroniza el acceso con un mutex.
+ *
  * @param socket El socket del cliente a eliminar.
  */
 void remove_client_socket(int socket);
@@ -150,28 +187,32 @@ void remove_client_socket(int socket);
 /**
  * @brief Maneja la conexión de un cliente.
  *
- * Recibe datos del cliente, envía una respuesta y cierra el socket.
+ * Esta función recibe datos del cliente, los procesa, y envía una respuesta. Posteriormente, cierra el socket.
+ * También actualiza la base de datos RocksDB según sea necesario.
  *
  * @param client_socket El socket del cliente a manejar.
+ * @param db Puntero a la base de datos RocksDB.
+ * @param status Estado de la base de datos RocksDB.
  */
-// void handle_client(int client_socket);
 void handle_client(int client_socket, rocksdb::DB* db, rocksdb::Status status);
+
 /**
  * @brief Procesa las conexiones del servidor.
  *
- * Acepta conexiones de clientes y crea hilos para manejarlas.
+ * Acepta conexiones de clientes y crea hilos para manejarlas. Define la familia de direcciones IPv4 o IPv6.
  *
  * @param server_socket El socket del servidor para aceptar conexiones.
  * @param address_family La familia de direcciones del servidor (IPv4 o IPv6).
+ * @param db Puntero a la base de datos RocksDB.
+ * @param status Estado de la base de datos RocksDB.
  */
-// void processServer(std::unique_ptr<IConnection>& connection, AddressFamily address_family, rocksdb::DB* db,
-// rocksdb::Status status);
 void processServer(int server_socket, AddressFamily address_family, rocksdb::DB* db, rocksdb::Status status);
 
 /**
  * @brief Procesa alertas.
  *
- * Llama al módulo de alertas y maneja los datos compartidos de alertas.
+ * Esta función se encarga de manejar alertas utilizando los datos compartidos de alerta
+ * entre hilos y sincroniza el acceso con un mutex y una variable de condición.
  *
  * @param shared_infected_data Datos de alerta compartidos.
  * @param mtx Mutex para sincronización.
@@ -183,7 +224,8 @@ void processAlerts(infected_data* shared_infected_data, std::mutex* mtx, std::co
 /**
  * @brief Procesa emergencias.
  *
- * Llama al módulo de emergencias y maneja los datos compartidos de emergencias.
+ * Maneja el procesamiento de emergencias de manera similar al procesamiento de alertas,
+ * sincronizando el acceso a los datos compartidos.
  *
  * @param shared_emergency_data Datos de emergencia compartidos.
  * @param mtx Mutex para sincronización.
@@ -196,16 +238,18 @@ void processEmergencies(emergency_data* shared_emergency_data, std::mutex* mtx, 
 /**
  * @brief Procesa el servidor HTTP.
  *
- * Configura y maneja un servidor HTTP simple utilizando la biblioteca httplib.
+ * Configura y maneja un servidor HTTP utilizando la biblioteca httplib, sirviendo varias rutas
+ * para mostrar información sobre el estado del refugio y modificar suministros.
  *
  * @param db Puntero a la base de datos RocksDB.
+ * @param status Estado de la base de datos RocksDB.
  */
 void processHTTPServer(rocksdb::DB* db, rocksdb::Status status);
 
 /**
  * @brief Maneja una alerta de invasión.
  *
- * Actualiza los datos de alerta en la base de datos RocksDB.
+ * Actualiza los datos de alerta en la base de datos RocksDB cuando ocurre una invasión.
  *
  * @param data Datos de alerta.
  * @param db Puntero a la base de datos RocksDB.
@@ -216,88 +260,31 @@ void handle_invasion(const infected_data& data, rocksdb::DB* db, rocksdb::Status
 /**
  * @brief Maneja una emergencia.
  *
- * Actualiza los datos de emergencia en la base de datos RocksDB.
+ * Actualiza los datos de emergencia en la base de datos RocksDB y notifica a los clientes conectados.
  *
  * @param data Datos de emergencia.
  * @param db Puntero a la base de datos RocksDB.
  * @param status Estado de la base de datos.
+ * @param clients_socket Vector con los descriptores de socket de los clientes conectados.
+ * @param server_socket Socket del servidor para enviar notificaciones.
  */
-// void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status, std::vector<int>&
-// clients_socket) ;
 void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Status& status,
                       std::vector<int>& clients_socket, int server_socket);
+
 /**
  * @brief Autentica al cliente basado en el nombre de usuario y la contraseña recibidos.
  *
  * Esta función recibe un nombre de usuario y una contraseña del cliente a través del socket, los valida usando una base
- * de datos RocksDB, y envía una respuesta al cliente indicando si la autenticación fue exitosa o no. Si la
- * autenticación falla, cierra el socket del cliente.
+ * de datos RocksDB, y envía una respuesta al cliente indicando si la autenticación fue exitosa o no.
  *
  * @param client_socket El descriptor del socket del cliente desde el cual se reciben el nombre de usuario y la
  * contraseña.
  * @param db Puntero a la instancia de la base de datos RocksDB que se utiliza para verificar las credenciales del
  * cliente.
- *
  * @return int Código de retorno indicando el resultado de la autenticación:
  *         - 0 si la autenticación fue exitosa.
  *         - 1 si la autenticación falló o si hubo un error en la recepción de datos.
- *
- * @note La función asume que la función `check_credentials` se encarga de validar las credenciales del usuario. Los
- * mensajes de respuesta son enviados al cliente para confirmar la recepción de los datos y el resultado de la
- * autenticación.
  */
 int authenticate_client(int client_socket, rocksdb::DB* db);
-
-void image_processing();
-void compressImage(const std::string& image_path, const std::string& output_path);
-void handle_images(int client_socket);
-/**
- * @class ClientGuard
- * @brief Clase de utilidad para manejar el cierre de un socket de cliente y la eliminación
- *        del socket del vector de sockets. Utiliza RAII para asegurar que los recursos
- *        se liberen correctamente.
- *
- * La clase `ClientGuard` se asegura de que, cuando un objeto de esta clase sale de su
- * alcance, el socket de cliente asociado se cierra y se elimina del vector de `client_sockets`.
- * Esto es útil para manejar situaciones donde el manejo de excepciones o retornos prematuros
- * podría resultar en fugas de recursos o dejar sockets abiertos.
- */
-class ClientGuard
-{
-  private:
-    int client_socket; ///< Descriptor de archivo del socket del cliente
-
-  public:
-    /**
-     * @brief Constructor que inicializa el guardián con un socket de cliente.
-     * @param socket Descriptor de archivo del socket del cliente a manejar.
-     */
-    ClientGuard(int socket) : client_socket(socket)
-    {
-    }
-
-    /**
-     * @brief Destructor que cierra el socket del cliente y lo elimina del vector.
-     *
-     * Este destructor asegura que el socket de cliente sea cerrado y eliminado
-     * del vector `client_sockets` cuando el objeto `ClientGuard` sale de su alcance.
-     */
-    ~ClientGuard()
-    {
-        // Cerrar el socket del cliente
-        if (client_socket != -1)
-        {
-            close(client_socket);
-        }
-
-        // Eliminar el socket del vector de sockets
-        std::lock_guard<std::mutex> lock(sockets_mutex);
-        auto it = std::remove(client_sockets.begin(), client_sockets.end(), client_socket);
-        if (it != client_sockets.end())
-        {
-            client_sockets.erase(it, client_sockets.end());
-        }
-    }
-};
-
 #endif // SERVER_HPP
+

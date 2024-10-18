@@ -18,7 +18,15 @@
 #include "nlohmann/json.hpp"
 #include <rocksdb/db.h>
 
+/**
+ * @brief Mensaje de error estándar para fallos en el archivo de registro
+ */
 #define LOG_ERROR_MSG "Error al abrir el archivo de registro.\n"
+
+/**
+ * @brief Tamaño del buffer para operaciones de entrada/salida
+ * @details Define el tamaño máximo del buffer utilizado para operaciones de lectura y escritura
+ */
 #define BUFFER_SIZE 1024
 
 /**

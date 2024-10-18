@@ -16,13 +16,21 @@
 #include <algorithm>
 
 
+/**
+ * @brief Mutex para sincronización de operaciones de registro
+ * @details Protege el acceso concurrente a los archivos de registro
+ */
 std::mutex log_mutex;
 
-
-// Estructura para almacenar datos de emergencia
+/**
+ * @brief Estructura para almacenar información de emergencias
+ */
 struct emergency_data {
-    std::string timestamp;  // Timestamp de la emergencia
-    std::string message;    // Mensaje de la emergencia
+    /** @brief Marca temporal del evento de emergencia */
+    std::string timestamp;
+    
+    /** @brief Descripción detallada de la emergencia */
+    std::string message;
 };
 
 /**
@@ -95,3 +103,4 @@ void log_emergency();
 void EmergencyModule(emergency_data& data, std::mutex& mtx, std::condition_variable& cv, bool& emergency_ready);
 
 #endif // MY_FUNCTIONS_HPP
+

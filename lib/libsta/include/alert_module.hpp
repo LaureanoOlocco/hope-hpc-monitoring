@@ -23,17 +23,31 @@
 #include <mutex>
 
 
-// Constantes
-/// La temperatura mínima generada aleatoriamente.
+/**
+ * @brief Temperatura mínima permitida para el monitoreo
+ * @details Define el límite inferior del rango de temperaturas generadas aleatoriamente
+ */
 constexpr float MIN_TEMPERATURE = 35.0f;
-/// La temperatura máxima generada aleatoriamente.
+
+/**
+ * @brief Temperatura máxima permitida para el monitoreo
+ * @details Define el límite superior del rango de temperaturas generadas aleatoriamente
+ */
 constexpr float MAX_TEMPERATURE = 40.1f;
-/// La temperatura por encima de la cual se considera una alerta.
+
+/**
+ * @brief Umbral de temperatura para generar alertas
+ * @details Temperaturas por encima de este valor activarán el sistema de alertas
+ */
 constexpr float NONPERMIT_TEMPERATURE = 38.0f;
-/// El tamaño máximo del mensaje de registro.
+
+/**
+ * @brief Tamaño máximo del buffer para mensajes de registro
+ * @details Limita la longitud de los mensajes en el sistema de logging
+ */
 constexpr int CHECKIN_SIZE = 256;
 
-// Estructura de datos infectados
+
 /**
  * @struct infected_data
  * @brief Estructura para almacenar datos de infección.
@@ -47,10 +61,6 @@ struct infected_data {
     bool alert_generated;
 };
 
-// struct emergency_data {
-//     std::string timestamp;
-//     std::string message;
-// };
 
 // Funciones
 /**
@@ -64,10 +74,6 @@ struct infected_data {
  * @return 0 si se ejecuta correctamente, 1 si hay un error al abrir el archivo.
  */
 void AlertModule(infected_data& infected, std::mutex& mtx, std::condition_variable& cv, bool& data_ready);
-
-
-
-//void EmergencyModule(emergency_data& data, std::mutex& mtx, std::condition_variable& cv, bool& emergency_ready);
 
 /**
  * @brief Obtiene la marca de tiempo actual.
