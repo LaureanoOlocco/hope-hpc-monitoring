@@ -91,6 +91,26 @@ std::string getEntry(const std::string& entrada);
  */
 std::string random_entry_text();
 
-
+/**
+ * @brief Genera un número aleatorio en el rango [0, 3].
+ * 
+ * Esta función utiliza un generador de números aleatorios con una distribución 
+ * uniforme para devolver un número entero en el rango de 0 a 3, inclusive.
+ * La función usa una semilla obtenida del hardware para garantizar que las secuencias 
+ * de números aleatorios sean únicas entre ejecuciones.
+ * 
+ * @return int Un número entero aleatorio en el rango [0, 3].
+ * 
+ * @note
+ * - La función usa variables estáticas para asegurar que el generador de números 
+ *   aleatorios y la distribución se inicialicen una sola vez, lo que hace que las 
+ *   llamadas posteriores a la función sean eficientes.
+ * - `std::random_device` se utiliza para obtener una semilla aleatoria del hardware, 
+ *   y `std::mt19937` es el motor de números aleatorios basado en el Mersenne Twister.
+ * 
+ * @example
+ * int num = random_entry_number();
+ * // num contendrá un valor aleatorio entre 0 y 3.
+ */
 int random_entry_number();
 #endif // ALERT_MODULE_HPP

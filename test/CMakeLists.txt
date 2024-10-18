@@ -14,9 +14,9 @@ include_directories(${CMAKE_SOURCE_DIR}/../include)
 # Collect tests
 file(GLOB TESTS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/unit/*.cpp)
 file(GLOB SRC_FILES
-    ${CMAKE_SOURCE_DIR}/lib/libsta/src/supplies_module.cpp
-    ${CMAKE_SOURCE_DIR}/lib/libsta/src/alert_module.cpp
-    ${CMAKE_SOURCE_DIR}/lib/libdyn/src/emergency_module.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../lib/libsta/src/supplies_module.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../lib/libsta/src/alert_module.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../lib/libsta/src/emergency_module.cpp
 )
 
 # Add executable for unit tests
@@ -50,9 +50,14 @@ if (RUN_COVERAGE)
 
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g --test-coverage --coverage")
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -lgcov --coverage")
-    set(LCOV_REMOVE_EXTRA "'*/external/*'")
-    set(LCOV_REMOVE_EXTRA "'*/build/*'")
+    set(LCOV_REMOVE_EXTRA "'*/external/*' '*/build/*' '*/tests/*' '*/usr/*'")
+    #set(LCOV_REMOVE_EXTRA "'*/external/*'")
+    #set(LCOV_REMOVE_EXTRA "'*/build/*'")
+    #set(LCOV_REMOVE_EXTRA "'*/usr/*'")
+    #set(LCOV_REMOVE_EXTRA "'*/test/*'")
 endif()
+
+enable_testing()
 
 # Add tests
 add_test(NAME test_${PROJECT_NAME} COMMAND test_${PROJECT_NAME})
