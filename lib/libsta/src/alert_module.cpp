@@ -1,29 +1,33 @@
 #include "alert_module.hpp"
 
-std::string formatTemperature(float temperature, int precision) {
+std::string formatTemperature(float temperature, int precision)
+{
     std::ostringstream oss;
     oss << std::fixed << std::setprecision(precision) << temperature;
     return oss.str();
 }
 
 // Genera un número aleatorio entre 0 y 3
-int random_entry_number() {
-    static std::random_device rd; // Obtiene una semilla aleatoria del hardware
-    static std::mt19937 gen(rd()); // Inicializa el generador con la semilla
+int random_entry_number()
+{
+    static std::random_device rd;                     // Obtiene una semilla aleatoria del hardware
+    static std::mt19937 gen(rd());                    // Inicializa el generador con la semilla
     static std::uniform_int_distribution<> dis(0, 3); // Distribución uniforme en el rango [0, 3]
 
     return dis(gen);
 }
 
 // Devuelve un texto de entrada aleatorio
-std::string random_entry_text() {
+std::string random_entry_text()
+{
     const std::string entries[] = {"SOUTH", "EAST", "WEST", "NORTH"};
     int index = random_entry_number();
     return entries[index];
 }
 
 // Genera una temperatura aleatoria
-float generateRandomTemperature() {
+float generateRandomTemperature()
+{
     static std::random_device rd;
     static std::mt19937 gen(rd());
     static std::uniform_real_distribution<float> dis(MIN_TEMPERATURE, MAX_TEMPERATURE);
@@ -32,9 +36,11 @@ float generateRandomTemperature() {
 }
 
 // Transforma la palabra a minúsculas y le agrega "_entry" al final
-std::string getEntry(const std::string& entrada) {
+std::string getEntry(const std::string& entrada)
+{
     std::string result = entrada;
-    for (char& ch : result) {
+    for (char& ch : result)
+    {
         ch = std::tolower(ch);
     }
     result += "_entry";
@@ -42,7 +48,8 @@ std::string getEntry(const std::string& entrada) {
 }
 
 // Devuelve la marca de tiempo actual en formato de cadena
-std::string getTimestamp() {
+std::string getTimestamp()
+{
     time_t now = time(nullptr);
     char buf[80];
     strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", localtime(&now));
@@ -50,20 +57,24 @@ std::string getTimestamp() {
 }
 
 // Módulo de alerta
-void AlertModule(infected_data& infected, std::mutex& mtx, std::condition_variable& cv, bool& data_ready) {
+void AlertModule(infected_data& infected, std::mutex& mtx, std::condition_variable& cv, bool& data_ready)
+{
     std::ofstream archivo("temperatura.log", std::ios::app);
-    if (!archivo.is_open()) {
+    if (!archivo.is_open())
+    {
         std::cerr << "Error al abrir el archivo." << std::endl;
         return;
     }
 
     std::ofstream alertaArchivo("alertas_temperatura.log", std::ios::app);
-    if (!alertaArchivo.is_open()) {
+    if (!alertaArchivo.is_open())
+    {
         std::cerr << "Error al abrir el archivo de alertas." << std::endl;
         return;
     }
-   
-    while (true) {
+
+    while (true)
+    {
         float measureTemp = generateRandomTemperature();
         std::string direction = random_entry_text();
         std::string timestamp = getTimestamp();
@@ -71,7 +82,8 @@ void AlertModule(infected_data& infected, std::mutex& mtx, std::condition_variab
 
         archivo << checkin << std::flush;
 
-        if (measureTemp >= NONPERMIT_TEMPERATURE) {
+        if (measureTemp >= NONPERMIT_TEMPERATURE)
+        {
             std::string entry = getEntry(direction);
 
             {
@@ -86,7 +98,9 @@ void AlertModule(infected_data& infected, std::mutex& mtx, std::condition_variab
             cv.notify_one(); // Notifica al hilo principal
 
             alertaArchivo << checkin << std::flush;
-        } else {
+        }
+        else
+        {
             {
                 std::lock_guard<std::mutex> lock(mtx);
                 infected.alert_generated = false;
@@ -101,5 +115,3 @@ void AlertModule(infected_data& infected, std::mutex& mtx, std::condition_variab
     archivo.close();
     alertaArchivo.close();
 }
-
-

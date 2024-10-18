@@ -1,13 +1,15 @@
 #include "emergency_module.hpp"
 
-std::string getTimestamp() {
+std::string getTimestamp()
+{
     time_t now = time(nullptr);
     char buf[80];
     strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", localtime(&now));
     return buf;
 }
 
-void get_ip(const struct sockaddr_storage& clientAddr, char* ipstr){
+void get_ip(const struct sockaddr_storage& clientAddr, char* ipstr)
+{
     if (clientAddr.ss_family == AF_INET)
     {
         struct sockaddr_in* s = (struct sockaddr_in*)&clientAddr;
@@ -20,12 +22,14 @@ void get_ip(const struct sockaddr_storage& clientAddr, char* ipstr){
     }
 }
 
-void log_events(const struct sockaddr_storage& clientAddr, const std::string& eventType) {
+void log_events(const struct sockaddr_storage& clientAddr, const std::string& eventType)
+{
 
-    std::lock_guard<std::mutex> lock(log_mutex);  // Bloquear el mutex
+    std::lock_guard<std::mutex> lock(log_mutex); // Bloquear el mutex
 
     std::ofstream logfile("refuge.log", std::ios_base::app);
-    if (!logfile.is_open()) {
+    if (!logfile.is_open())
+    {
         std::cerr << "Error opening log file." << std::endl;
         return;
     }
@@ -45,12 +49,14 @@ void log_events(const struct sockaddr_storage& clientAddr, const std::string& ev
     logfile.close();
 }
 
-void log_alert(const std::string& entry) {
-    
-    std::lock_guard<std::mutex> lock(log_mutex);  // Bloquear el mutex
+void log_alert(const std::string& entry)
+{
+
+    std::lock_guard<std::mutex> lock(log_mutex); // Bloquear el mutex
 
     std::ofstream logfile("refuge.log", std::ios_base::app);
-    if (!logfile.is_open()) {
+    if (!logfile.is_open())
+    {
         std::cerr << "Error opening log file." << std::endl;
         return;
     }
@@ -62,30 +68,35 @@ void log_alert(const std::string& entry) {
     std::size_t underscore_pos = entry.find('_');
     std::string base_entry;
 
-    if (underscore_pos != std::string::npos) {
+    if (underscore_pos != std::string::npos)
+    {
         // Extraer la parte antes del guion bajo
         base_entry = entry.substr(0, underscore_pos);
-    } else {
+    }
+    else
+    {
         // Si no hay guion bajo, usar la entrada completa
         base_entry = entry;
     }
 
     // Convertir la entrada base a mayúsculas
-    std::transform(base_entry.begin(), base_entry.end(), base_entry.begin(), [](unsigned char c) { return std::toupper(c); });
+    std::transform(base_entry.begin(), base_entry.end(), base_entry.begin(),
+                   [](unsigned char c) { return std::toupper(c); });
 
     // Escribir en el archivo de log
     logfile << timestamp << ", Alert of possible infection in " << base_entry;
     logfile << std::endl;
 
-    logfile.close();  // Cerrar el archivo de log
+    logfile.close(); // Cerrar el archivo de log
 }
 
-
-void log_emergency() {
-    std::lock_guard<std::mutex> lock(log_mutex);  // Bloquear el mutex
+void log_emergency()
+{
+    std::lock_guard<std::mutex> lock(log_mutex); // Bloquear el mutex
 
     std::ofstream logfile("refuge.log", std::ios_base::app);
-    if (!logfile.is_open()) {
+    if (!logfile.is_open())
+    {
         std::cerr << "Error opening log file." << std::endl;
         return;
     }
@@ -96,10 +107,11 @@ void log_emergency() {
     // Escribir en el archivo de log para eventos de emergencia del servidor
     logfile << timestamp << ", Server failure. Emergency notification sent to all connected clients." << std::endl;
 
-    logfile.close();  // Cerrar el archivo de log
+    logfile.close(); // Cerrar el archivo de log
 }
 
-void EmergencyModule(emergency_data& data, std::mutex& mtx, std::condition_variable& cv, bool& emergency_ready) {
+void EmergencyModule(emergency_data& data, std::mutex& mtx, std::condition_variable& cv, bool& emergency_ready)
+{
     std::string emergency_message = "Server failure/Server shutdown";
 
     // Inicializa el generador de números aleatorios
@@ -107,7 +119,8 @@ void EmergencyModule(emergency_data& data, std::mutex& mtx, std::condition_varia
     std::mt19937 gen(rd());
     std::uniform_int_distribution<> dis(55, 75); // Distribución para el rango de tiempo
 
-    while (true) {
+    while (true)
+    {
         int sleepTime = dis(gen); // Genera un tiempo de espera aleatorio entre 45 y 120 segundos
         std::this_thread::sleep_for(std::chrono::seconds(sleepTime));
 

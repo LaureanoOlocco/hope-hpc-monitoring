@@ -286,5 +286,86 @@ void handle_emergency(const emergency_data& data, rocksdb::DB* db, rocksdb::Stat
  *         - 1 si la autenticación falló o si hubo un error en la recepción de datos.
  */
 int authenticate_client(int client_socket, rocksdb::DB* db);
+
+/**
+ * @brief Realiza el procesamiento de imágenes.
+ *
+ * Esta función se encarga de realizar todas las tareas relacionadas con el procesamiento
+ * de imágenes, como la lectura, modificación, y almacenamiento de imágenes.
+ */
+void image_processing();
+
+/**
+ * @brief Comprime una imagen y guarda el archivo comprimido en la ruta especificada.
+ * 
+ * Esta función toma una imagen desde la ruta dada y genera una versión comprimida de la misma
+ * en la ruta de salida especificada.
+ * 
+ * @param image_path Ruta de la imagen que se va a comprimir.
+ * @param output_path Ruta donde se guardará la imagen comprimida.
+ */
+void compressImage(const std::string& image_path, const std::string& output_path);
+
+/**
+ * @brief Maneja el envío y procesamiento de imágenes para un cliente conectado.
+ *
+ * Esta función recibe el socket de un cliente, realiza las tareas relacionadas con
+ * el procesamiento de imágenes y se asegura de que las imágenes sean enviadas correctamente
+ * de vuelta al cliente si es necesario.
+ * 
+ * @param client_socket El socket del cliente con el que se está trabajando.
+ */
+void handle_images(int client_socket);
+
+/**
+ * @class ClientGuard
+ * @brief Clase de utilidad para manejar el cierre de un socket de cliente y la eliminación
+ *        del socket del vector de sockets. Utiliza RAII para asegurar que los recursos
+ *        se liberen correctamente.
+ *
+ * La clase ClientGuard se asegura de que, cuando un objeto de esta clase sale de su
+ * alcance, el socket de cliente asociado se cierra y se elimina del vector de client_sockets.
+ * Esto es útil para manejar situaciones donde el manejo de excepciones o retornos prematuros
+ * podría resultar en fugas de recursos o dejar sockets abiertos.
+ */
+class ClientGuard
+{
+  private:
+    int client_socket; ///< Descriptor de archivo del socket del cliente
+
+  public:
+    /**
+     * @brief Constructor que inicializa el guardián con un socket de cliente.
+     * @param socket Descriptor de archivo del socket del cliente a manejar.
+     */
+    ClientGuard(int socket) : client_socket(socket)
+    {
+    }
+
+    /**
+     * @brief Destructor que cierra el socket del cliente y lo elimina del vector.
+     *
+     * Este destructor asegura que el socket de cliente sea cerrado y eliminado
+     * del vector client_sockets cuando el objeto ClientGuard sale de su alcance.
+     */
+    ~ClientGuard()
+    {
+        // Cerrar el socket del cliente
+        if (client_socket != -1)
+        {
+            close(client_socket);
+        }
+
+        // Eliminar el socket del vector de sockets
+        std::lock_guard<std::mutex> lock(sockets_mutex);
+        auto it = std::remove(client_sockets.begin(), client_sockets.end(), client_socket);
+        if (it != client_sockets.end())
+        {
+            client_sockets.erase(it, client_sockets.end());
+        }
+    }
+
+    
+};
 #endif // SERVER_HPP
 
