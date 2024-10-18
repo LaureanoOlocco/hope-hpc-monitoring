@@ -56,7 +56,7 @@ void send_supplies(int client_socket);
 
 /**
  * @brief Descomprime un archivo ZIP a formato JPG
- * 
+ *
  * @param input_path_zip Ruta del archivo ZIP de entrada
  * @param output_path_jpg Ruta del archivo JPG de salida
  * @return bool true si la descompresión fue exitosa, false en caso contrario
@@ -65,7 +65,7 @@ bool decompress_file(const std::string& input_path_zip, const std::string& outpu
 
 /**
  * @brief Recibe un archivo comprimido desde el servidor
- * 
+ *
  * @param client_socket El descriptor del socket del cliente
  * @return bool true si la recepción fue exitosa, false en caso contrario
  */
@@ -73,7 +73,7 @@ bool receive_compressed_file(int client_socket);
 
 /**
  * @brief Gestiona la interacción del usuario con el menú
- * 
+ *
  * @param client_socket El descriptor del socket del cliente
  * @param menu_str Cadena que contiene las opciones del menú
  */

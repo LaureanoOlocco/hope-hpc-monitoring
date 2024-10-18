@@ -96,8 +96,6 @@ std::mutex sockets_mutex;
  */
 std::unordered_map<std::string, std::string> session_tokens;
 
-
-
 /**
  * @brief Genera un token de sesión aleatorio.
  *
@@ -297,10 +295,10 @@ void image_processing();
 
 /**
  * @brief Comprime una imagen y guarda el archivo comprimido en la ruta especificada.
- * 
+ *
  * Esta función toma una imagen desde la ruta dada y genera una versión comprimida de la misma
  * en la ruta de salida especificada.
- * 
+ *
  * @param image_path Ruta de la imagen que se va a comprimir.
  * @param output_path Ruta donde se guardará la imagen comprimida.
  */
@@ -312,7 +310,7 @@ void compressImage(const std::string& image_path, const std::string& output_path
  * Esta función recibe el socket de un cliente, realiza las tareas relacionadas con
  * el procesamiento de imágenes y se asegura de que las imágenes sean enviadas correctamente
  * de vuelta al cliente si es necesario.
- * 
+ *
  * @param client_socket El socket del cliente con el que se está trabajando.
  */
 void handle_images(int client_socket);
@@ -364,8 +362,5 @@ class ClientGuard
             client_sockets.erase(it, client_sockets.end());
         }
     }
-
-    
 };
 #endif // SERVER_HPP
-
