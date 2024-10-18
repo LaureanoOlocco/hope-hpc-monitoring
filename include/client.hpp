@@ -48,7 +48,7 @@ const std::string COMPRESSED_RECV = "../tmp/receivedClient.zip";
  */
 const std::string RECEIVED_IMAGE = "../tmp/receivedImage.jpg";
 
-/*
+/**
  * @brief Receives a message from the server.
  *
  * This function reads a message from the server using the provided client socket and returns
@@ -56,6 +56,7 @@ const std::string RECEIVED_IMAGE = "../tmp/receivedImage.jpg";
  *
  * @param client_socket The client socket file descriptor.
  * @return std::string The message received from the server. Returns an empty string if an error occurs.
+ *
  */
 std::string receive_message(int client_socket);
 
@@ -69,6 +70,7 @@ std::string receive_message(int client_socket);
  */
 
 std::string get_password();
+
 /**
  * @brief Logs a user into the system by sending a username and password to the server.
  *
