@@ -127,30 +127,57 @@ int logUser(int client_socket)
 void send_supplies(int client_socket)
 {
     std::string supplies;
+    const int SEND_ERROR = -1;
 
-    // Solicitar los nuevos suministros al usuario
-    std::cout << "\nEnter the new supplies (type 'fin' to quit): ";
-    std::getline(std::cin, supplies);
+    while (true) {
+        std::cout << "\nEnter the new supplies (type 'fin' to quit): ";
+        std::getline(std::cin, supplies);
 
-    // Verificar si el usuario desea salir
-    if (supplies == "fin")
-    {
-        std::cout << "Exiting supplies input..." << std::endl;
-        return;
+        if (supplies == "fin")
+        {
+            std::cout << "Exiting supplies input..." << std::endl;
+            return;
+        }
+
+        try {
+            // Encontrar la posición de la coma
+            size_t comma_pos = supplies.find(',');
+            if (comma_pos == std::string::npos) {
+                std::cout << "Error: Invalid format. Please use format 'item,quantity' (e.g., meat,50)" << std::endl;
+                continue;
+            }
+
+            // Separar el string en item y cantidad
+            std::string item = supplies.substr(0, comma_pos);
+            std::string quantity_str = supplies.substr(comma_pos + 1);
+
+            // Convertir la cantidad a número
+            int quantity = std::stoi(quantity_str);
+            
+            // Verificar si es negativo
+            if (quantity < 0) {
+                std::cout << "Error: Quantity cannot be negative. Please try again." << std::endl;
+                continue;
+            }
+
+            break;
+
+        } catch (const std::invalid_argument& e) {
+            std::cout << "Error: Invalid quantity. Please enter a valid number." << std::endl;
+            continue;
+        } catch (const std::out_of_range& e) {
+            std::cout << "Error: Quantity is too large. Please enter a smaller number." << std::endl;
+            continue;
+        }
     }
 
-    // Enviar los suministros al servidor
-    if (send(client_socket, supplies.c_str(), supplies.length(), 0) < 0)
+    if (send(client_socket, supplies.c_str(), supplies.length(), 0) == SEND_ERROR)
     {
         std::cerr << "Error sending supplies" << std::endl;
         throw std::runtime_error("Send failed");
     }
 
-    // Recibir y mostrar la respuesta del servidor
     std::string supplies_response = receive_message(client_socket);
-
-    // Mostrar la respuesta del servidor en la consola
-    // std::cout << supplies_response << std::endl;
 }
 
 bool receive_compressed_file(int client_socket)

@@ -22,7 +22,7 @@
 #include <unistd.h>
 #include <vector>
 #include <zlib.h>
-
+#include <sstream>  
 /**
  * @brief Tamaño máximo del buffer para operaciones de red
  */
